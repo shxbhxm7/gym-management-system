@@ -1,1 +1,7 @@
-"node_modules/\n.env\n.DS_Store\ndist/\nbuild/" 
+node_modules/
+.env
+.DS_Store
+dist/
+build/
+.env.local
+*.log
