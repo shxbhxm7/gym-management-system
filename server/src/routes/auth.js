@@ -1,0 +1,21 @@
+const express = require("express");
+const router = express.Router();
+const {
+  registerGym,
+  adminLogin,
+  clientLogin,
+  inviteClient,
+  setPassword,
+} = require("../controllers/authController");
+const { verifyToken, requireRole } = require("../middleware/auth");
+
+// Public routes (no auth needed)
+router.post("/register-gym", registerGym);
+router.post("/admin/login", adminLogin);
+router.post("/client/login", clientLogin);
+router.post("/set-password", setPassword);
+
+// Protected routes (auth required)
+router.post("/invite-client", verifyToken, requireRole("admin"), inviteClient);
+
+module.exports = router;

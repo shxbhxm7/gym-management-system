@@ -21,7 +21,7 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 // Routes (we'll uncomment these as we build each one)
-// app.use('/api/auth', require('./routes/auth'));
+app.use("/api/auth", require("./routes/auth"));
 // app.use('/api/clients', require('./routes/clients'));
 // app.use('/api/plans', require('./routes/plans'));
 // app.use('/api/payments', require('./routes/payments'));
@@ -44,12 +44,7 @@ app.use((req, res, next) => {
 });
 
 // Global error handler - must be last
-app.use((err, req, res, next) => {
-  console.error(err.stack);
-  res.status(err.status || 500).json({
-    success: false,
-    message: err.message || "Internal Server Error",
-  });
-});
+const errorHandler = require("./middleware/error");
+app.use(errorHandler);
 
 module.exports = app;
