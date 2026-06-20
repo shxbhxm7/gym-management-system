@@ -22,8 +22,9 @@ app.use(express.urlencoded({ extended: true }));
 
 // Routes (we'll uncomment these as we build each one)
 app.use("/api/auth", require("./routes/auth"));
-// app.use('/api/clients', require('./routes/clients'));
-// app.use('/api/plans', require('./routes/plans'));
+app.use("/api/clients", require("./routes/clients"));
+app.use("/api/plans", require("./routes/plans"));
+app.use("/api/subscriptions", require("./routes/subscription.js"));
 // app.use('/api/payments', require('./routes/payments'));
 
 // Health check route
