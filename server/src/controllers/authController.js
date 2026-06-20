@@ -2,20 +2,13 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
 const pool = require("../config/db");
+const { sendInviteEmail } = require("../config/email");
 
 // Helper: generate JWT token
 const generateToken = (payload) => {
   return jwt.sign(payload, process.env.JWT_SECRET, {
     expiresIn: process.env.JWT_EXPIRES_IN,
   });
-};
-
-// Helper: send email (we'll implement fully in Phase 7)
-const sendInviteEmail = async (email, name, token) => {
-  const inviteUrl = `${process.env.CLIENT_URL}/set-password?token=${token}`;
-  console.log(`📧 Invite email would be sent to ${email}`);
-  console.log(`📧 Invite URL: ${inviteUrl}`);
-  // Real email implementation comes in Phase 7
 };
 
 // ==========================================
