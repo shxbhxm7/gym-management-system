@@ -14,7 +14,7 @@ jobs:
       mysql:
         image: mysql:8.0
         env:
-          MYSQL_ROOT_PASSWORD: NewPassword123
+          MYSQL_ROOT_PASSWORD: testpassword
           MYSQL_DATABASE: mydb
         ports:
           - 3306:3306
@@ -44,7 +44,7 @@ jobs:
           PORT: 5000
           DB_HOST: localhost
           DB_USER: root
-          DB_PASSWORD: NewPassword123
+          DB_PASSWORD: testpassword
           DB_NAME: mydb
           JWT_SECRET: test_jwt_secret_for_ci
           JWT_EXPIRES_IN: 7d
