@@ -50,13 +50,13 @@ jobs:
           DB_USER: root
           DB_PASSWORD: NewPassword123
           DB_NAME: mydb
-          JWT_SECRET: test_jwt_secret_for_ci
+          JWT_SECRET: 67361d5b13797e1aafff637e0a4c6eeaad606d19056abc0bff904c9061792ac0
           JWT_EXPIRES_IN: 7d
           CLIENT_URL: http://localhost:3000
           EMAIL_HOST: smtp.gmail.com
-          EMAIL_PORT: 587
-          EMAIL_USER: test@gmail.com
-          EMAIL_PASS: testpass
+          EMAIL_PORT: 5000
+          EMAIL_USER: 837shubham461@gmail.com
+          EMAIL_PASS: vdxdwpakstfagdzg
 
   build-frontend:
     name: Frontend Build
