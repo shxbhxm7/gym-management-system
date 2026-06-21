@@ -10,18 +10,24 @@ const startServer = async () => {
     const connection = await pool.getConnection();
     console.log("✅ Database connected successfully");
     connection.release();
-
-    // Test email connection
-    await verifyEmailConnection();
-
-    app.listen(PORT, () => {
-      console.log(`🚀 Server running on http://localhost:${PORT}`);
-      console.log(`📊 Health check: http://localhost:${PORT}/api/health`);
-    });
   } catch (error) {
-    console.error("❌ Server startup failed:", error.message);
+    console.error("❌ Database connection failed:", error.message);
     process.exit(1);
   }
+
+  try {
+    // Test email connection, but do not block startup if email is not configured
+    await verifyEmailConnection();
+  } catch (error) {
+    console.warn(
+      "⚠️ Email service check failed, continuing without email verification.",
+    );
+  }
+
+  app.listen(PORT, () => {
+    console.log(`🚀 Server running on http://localhost:${PORT}`);
+    console.log(`📊 Health check: http://localhost:${PORT}/api/health`);
+  });
 };
 
 startServer();

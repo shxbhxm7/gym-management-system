@@ -9,9 +9,18 @@ const app = express();
 app.use(helmet());
 
 // CORS - allow requests from React frontend
+const allowedOrigins = [process.env.CLIENT_URL, "http://localhost:5173"];
 app.use(
   cors({
-    origin: process.env.CLIENT_URL,
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin)) {
+        callback(null, true);
+      } else {
+        callback(
+          new Error("CORS policy does not allow access from this origin"),
+        );
+      }
+    },
     credentials: true,
   }),
 );
