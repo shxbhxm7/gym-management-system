@@ -1,91 +1,40 @@
-const nodemailer = require("nodemailer");
+const { Resend } = require("resend");
 require("dotenv").config();
 
-const transporter = nodemailer.createTransport({
-  host: process.env.EMAIL_HOST,
-  port: process.env.EMAIL_PORT,
-  secure: false, // true for port 465, false for 587
-  auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASS,
-  },
-});
+const resend = new Resend(process.env.RESEND_API_KEY);
 
-// Verify connection on startup
+// Verify config on startup (no live connection needed — just check the key exists)
 const verifyEmailConnection = async () => {
   try {
-    await transporter.verify();
-    console.log("✅ Email service connected successfully");
+    if (!process.env.RESEND_API_KEY) {
+      throw new Error("RESEND_API_KEY is not set");
+    }
+    console.log("✅ Email service (Resend) configured");
   } catch (error) {
-    console.error("❌ Email service connection failed:", error.message);
+    console.error("❌ Email service configuration failed:", error.message);
   }
 };
 
-// Send invite email
-const sendInviteEmail = async (toEmail, clientName, token) => {
-  const inviteUrl = `${process.env.CLIENT_URL}/set-password?token=${token}`;
+// Sends the invite email to a new client
+const sendInviteEmail = async (email, name, token) => {
+  const inviteLink = `${process.env.CLIENT_URL}/set-password?token=${token}`;
 
-  const mailOptions = {
-    from: `"GymFlow" <${process.env.EMAIL_USER}>`,
-    to: toEmail,
-    subject: "Welcome to GymFlow — Set Your Password",
-    html: `
-      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-        <h2 style="color: #333;">Welcome to GymFlow, ${clientName}!</h2>
-        <p>Your gym admin has added you to GymFlow. Click the button below to set your password and access your membership details.</p>
-        <div style="text-align: center; margin: 30px 0;">
-          <a href="${inviteUrl}" 
-             style="background-color: #4CAF50; color: white; padding: 14px 28px; 
-                    text-decoration: none; border-radius: 6px; font-size: 16px;">
-            Set My Password
-          </a>
-        </div>
-        <p style="color: #666; font-size: 14px;">
-          This link expires in 24 hours. If you didn't expect this email, you can safely ignore it.
-        </p>
-        <p style="color: #666; font-size: 14px;">
-          Or copy this link: <a href="${inviteUrl}">${inviteUrl}</a>
-        </p>
-      </div>
-    `,
-  };
-
-  await transporter.sendMail(mailOptions);
-  console.log(`✅ Invite email sent to ${toEmail}`);
+  try {
+    await resend.emails.send({
+      from: process.env.RESEND_FROM_EMAIL || "onboarding@resend.dev",
+      to: email,
+      subject: "You're invited to join your gym!",
+      html: `
+        <p>Hi ${name},</p>
+        <p>You've been invited to set up your account. Click the link below to set your password:</p>
+        <p><a href="${inviteLink}">${inviteLink}</a></p>
+        <p>This link expires in 24 hours.</p>
+      `,
+    });
+  } catch (error) {
+    console.error("❌ Failed to send invite email:", error.message);
+    throw error;
+  }
 };
 
-// Send password reset email (for future use)
-const sendPasswordResetEmail = async (toEmail, name, token) => {
-  const resetUrl = `${process.env.CLIENT_URL}/reset-password?token=${token}`;
-
-  const mailOptions = {
-    from: `"GymFlow" <${process.env.EMAIL_USER}>`,
-    to: toEmail,
-    subject: "GymFlow — Password Reset Request",
-    html: `
-      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-        <h2 style="color: #333;">Password Reset Request</h2>
-        <p>Hi ${name}, we received a request to reset your password.</p>
-        <div style="text-align: center; margin: 30px 0;">
-          <a href="${resetUrl}"
-             style="background-color: #2196F3; color: white; padding: 14px 28px;
-                    text-decoration: none; border-radius: 6px; font-size: 16px;">
-            Reset Password
-          </a>
-        </div>
-        <p style="color: #666; font-size: 14px;">
-          This link expires in 1 hour. If you didn't request this, ignore this email.
-        </p>
-      </div>
-    `,
-  };
-
-  await transporter.sendMail(mailOptions);
-  console.log(`✅ Password reset email sent to ${toEmail}`);
-};
-
-module.exports = {
-  verifyEmailConnection,
-  sendInviteEmail,
-  sendPasswordResetEmail,
-};
+module.exports = { sendInviteEmail, verifyEmailConnection };
