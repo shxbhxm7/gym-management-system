@@ -3,6 +3,17 @@ const app = require("../app");
 const pool = require("../config/db"); // added for cleanup
 
 describe("Auth API", () => {
+  // Seed the admin account these tests depend on —
+  // CI starts with an empty DB, so we can't assume this account exists.
+  beforeAll(async () => {
+    await request(app).post("/api/auth/register-gym").send({
+      gymName: "FitZone",
+      adminName: "Shubham",
+      adminEmail: "shubham2@fitzone.com",
+      password: "Admin123!",
+    });
+  });
+
   // Test 1: Health check
   test("GET /api/health should return 200", async () => {
     const res = await request(app).get("/api/health");
