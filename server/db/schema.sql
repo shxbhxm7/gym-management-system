@@ -1,4 +1,4 @@
-CREATE TABLE IF NOT EXISTS gyms (
+﻿CREATE TABLE IF NOT EXISTS gyms (
   id INT AUTO_INCREMENT PRIMARY KEY,
   name VARCHAR(255) NOT NULL,
   owner_email VARCHAR(255) NOT NULL,
@@ -37,4 +37,34 @@ CREATE TABLE IF NOT EXISTS invite_tokens (
   FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE CASCADE
 );
 
-CREATE TABLE IF NOT
+CREATE TABLE IF NOT EXISTS membership_plans (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  gym_id INT NOT NULL,
+  name VARCHAR(255) NOT NULL,
+  duration_in_months INT NOT NULL,
+  price DECIMAL(10,2) NOT NULL,
+  is_active TINYINT(1) NOT NULL DEFAULT 1,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (gym_id) REFERENCES gyms(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS subscriptions (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  client_id INT NOT NULL,
+  plan_id INT NOT NULL,
+  start_date DATE NOT NULL,
+  end_date DATE NOT NULL,
+  status ENUM('active', 'expired', 'cancelled') NOT NULL DEFAULT 'active',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE CASCADE,
+  FOREIGN KEY (plan_id) REFERENCES membership_plans(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS payments (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  subscription_id INT NOT NULL,
+  amount DECIMAL(10,2) NOT NULL,
+  status ENUM('paid', 'pending', 'failed') NOT NULL DEFAULT 'paid',
+  payment_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (subscription_id) REFERENCES subscriptions(id) ON DELETE CASCADE
+);
