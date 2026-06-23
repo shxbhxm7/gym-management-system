@@ -1,52 +1,51 @@
-const { Resend } = require("resend");
+const nodemailer = require("nodemailer");
 require("dotenv").config();
 
-let resend = null;
+const transporter = nodemailer.createTransport({
+  host: process.env.EMAIL_HOST,
+  port: process.env.EMAIL_PORT,
+  secure: false,
+  auth: {
+    user: process.env.EMAIL_USER,
+    pass: process.env.EMAIL_PASS,
+  },
+});
 
-// Create Resend only if API key exists
-if (process.env.RESEND_API_KEY) {
-  resend = new Resend(process.env.RESEND_API_KEY);
-}
-
-// Verify config on startup
 const verifyEmailConnection = async () => {
   try {
-    if (!process.env.RESEND_API_KEY) {
-      throw new Error("RESEND_API_KEY is not set");
-    }
-
-    console.log("✅ Email service (Resend) configured");
+    await transporter.verify();
+    console.log("✅ Email service connected successfully");
   } catch (error) {
-    console.error("❌ Email service configuration failed:", error.message);
+    console.error("❌ Email service connection failed:", error.message);
   }
 };
 
-// Send invite email
-const sendInviteEmail = async (email, name, token) => {
-  if (!resend) {
-    throw new Error("Resend is not initialized. Missing API key.");
-  }
+const sendInviteEmail = async (toEmail, clientName, token) => {
+  const inviteUrl = `${process.env.CLIENT_URL}/set-password?token=${token}`;
 
-  const inviteLink = `${process.env.CLIENT_URL}/set-password?token=${token}`;
+  const mailOptions = {
+    from: `"GymFlow" <${process.env.EMAIL_USER}>`,
+    to: toEmail,
+    subject: "Welcome to GymFlow — Set Your Password",
+    html: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2 style="color: #F5A623;">Welcome to GymFlow, ${clientName}!</h2>
+        <p>Your gym admin has added you. Click below to set your password:</p>
+        <div style="text-align: center; margin: 30px 0;">
+          <a href="${inviteUrl}" 
+             style="background-color: #F5A623; color: #000; padding: 14px 28px; 
+                    text-decoration: none; border-radius: 6px; font-size: 16px; font-weight: bold;">
+            Set My Password
+          </a>
+        </div>
+        <p style="color: #666; font-size: 14px;">This link expires in 24 hours.</p>
+        <p style="color: #666; font-size: 14px;">Or copy: <a href="${inviteUrl}">${inviteUrl}</a></p>
+      </div>
+    `,
+  };
 
-  try {
-    await resend.emails.send({
-      from: process.env.RESEND_FROM_EMAIL || "onboarding@resend.dev",
-      to: email,
-      subject: "You're invited to join your gym!",
-      html: `
-        <p>Hi ${name},</p>
-        <p>You've been invited to set up your account. Click below:</p>
-        <p><a href="${inviteLink}">${inviteLink}</a></p>
-        <p>This link expires in 24 hours.</p>
-      `,
-    });
-
-    console.log("✅ Invite email sent");
-  } catch (error) {
-    console.error("❌ Failed to send invite email:", error.message);
-    throw error;
-  }
+  await transporter.sendMail(mailOptions);
+  console.log(`✅ Invite email sent to ${toEmail}`);
 };
 
-module.exports = { sendInviteEmail, verifyEmailConnection };
+module.exports = { verifyEmailConnection, sendInviteEmail };
