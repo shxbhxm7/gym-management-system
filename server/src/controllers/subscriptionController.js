@@ -7,7 +7,8 @@ const pool = require("../config/db");
 const createSubscription = async (req, res, next) => {
   try {
     const gymId = req.user.gym_id;
-    const { client_id, plan_id, start_date } = req.body;
+    const { client_id, plan_id, start_date, payment_method, reference_note } =
+      req.body;
 
     // Verify client belongs to this gym
     const [clients] = await pool.query(
@@ -70,11 +71,18 @@ const createSubscription = async (req, res, next) => {
     );
 
     // Create payment record
+    // Create payment record
+    // Create payment record
     await pool.query(
       `INSERT INTO payments 
-       (subscription_id, amount, status)
-       VALUES (?, ?, 'paid')`,
-      [subResult.insertId, plan.price],
+       (subscription_id, amount, status, payment_method, reference_note)
+       VALUES (?, ?, 'paid', ?, ?)`,
+      [
+        subResult.insertId,
+        plan.price,
+        payment_method || "cash",
+        reference_note || null,
+      ],
     );
 
     res.status(201).json({
