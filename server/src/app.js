@@ -8,20 +8,40 @@ const app = express();
 // Security middleware
 app.use(helmet());
 
-// CORS - allow requests from React frontend
-const allowedOrigins = [process.env.CLIENT_URL, "http://localhost:5173"];
+// CORS - allow requests from React frontend (local + Vercel prod/preview)
+const staticAllowedOrigins = [
+  "http://localhost:5173",
+  process.env.CLIENT_URL, // your main production frontend URL
+].filter(Boolean); // removes undefined if CLIENT_URL isn't set
+
+const isVercelPreview = (origin) => {
+  try {
+    const hostname = new URL(origin).hostname;
+    // Matches any *.vercel.app subdomain (previews + prod if hosted on vercel.app)
+    return hostname.endsWith(".vercel.app");
+  } catch {
+    return false;
+  }
+};
+
 app.use(
   cors({
     origin: (origin, callback) => {
-      if (!origin || allowedOrigins.includes(origin)) {
-        callback(null, true);
-      } else {
-        callback(
-          new Error("CORS policy does not allow access from this origin"),
-        );
+      // Allow non-browser requests (curl, Postman, server-to-server)
+      if (!origin) return callback(null, true);
+
+      if (staticAllowedOrigins.includes(origin) || isVercelPreview(origin)) {
+        return callback(null, true);
       }
+
+      console.warn(`❌ Blocked by CORS: ${origin}`);
+      return callback(
+        new Error("CORS policy does not allow access from this origin"),
+      );
     },
     credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
   }),
 );
 
@@ -29,7 +49,7 @@ app.use(
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Routes (we'll uncomment these as we build each one)
+// Routes
 app.use("/api/auth", require("./routes/auth"));
 app.use("/api/clients", require("./routes/clients"));
 app.use("/api/plans", require("./routes/plans"));
