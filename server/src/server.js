@@ -1,6 +1,27 @@
+// config/validateEnv.js
+const requiredEnvVars = [
+  "DATABASE_URL",
+  "JWT_SECRET",
+  "JWT_EXPIRES_IN",
+  "CLIENT_URL",
+];
+
+const validateEnv = () => {
+  const missing = requiredEnvVars.filter((key) => !process.env[key]);
+  if (missing.length > 0) {
+    console.error(
+      `❌ Missing required environment variables: ${missing.join(", ")}`,
+    );
+    process.exit(1);
+  }
+};
+
+module.exports = validateEnv;
+validateEnv(); // Call the function to validate environment variables
+
 const app = require("./app");
 const pool = require("./config/db");
-const { verifyEmailConnection } = require('./config/email');
+const { verifyEmailConnection } = require("./config/email");
 
 const PORT = process.env.PORT || 5000;
 
