@@ -1,6 +1,8 @@
-// config/validateEnv.js
 const requiredEnvVars = [
-  "DATABASE_URL",
+  "DB_HOST",
+  "DB_USER",
+  "DB_PASSWORD",
+  "DB_NAME",
   "JWT_SECRET",
   "JWT_EXPIRES_IN",
   "CLIENT_URL",
@@ -14,9 +16,9 @@ const validateEnv = () => {
     );
     process.exit(1);
   }
+  console.log("✅ All required environment variables present");
 };
 
-module.exports = validateEnv;
 validateEnv(); // Call the function to validate environment variables
 
 const app = require("./app");
