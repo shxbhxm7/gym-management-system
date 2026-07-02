@@ -190,7 +190,7 @@ const Clients = () => {
     <div className="app-layout">
       <Sidebar />
       <div className="main-content">
-        <div className="page-header">
+        <div className="page-header animate-rise">
           <div>
             <div className="page-title">Clients</div>
             <div className="page-subtitle">
@@ -204,7 +204,7 @@ const Clients = () => {
         </div>
 
         {/* Summary strip */}
-        <div className="stat-strip">
+        <div className="stat-strip stagger">
           <div className="stat-chip">
             <div className="stat-chip-label">Total clients</div>
             <div className="stat-chip-value">{pagination.total || 0}</div>
@@ -289,7 +289,7 @@ const Clients = () => {
                   <th style={{ textAlign: "right" }}>Actions</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="stagger">
                 {clients.map((client) => (
                   <tr key={client.id}>
                     <td>

@@ -107,18 +107,30 @@ const Plans = () => {
         <Header title="Membership Plans" />
 
         <div
+          className="animate-rise"
           style={{
             display: "flex",
-            justifyContent: "flex-end",
+            justifyContent: "space-between",
+            alignItems: "center",
             marginBottom: "20px",
+            gap: "16px",
           }}
         >
+          <div className="page-subtitle" style={{ marginTop: 0 }}>
+            Create and manage the membership plans your members can subscribe to.
+          </div>
           <button
             className="btn-primary"
             onClick={() => setShowModal(true)}
-            style={{ padding: "10px 20px" }}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "6px",
+              flexShrink: 0,
+            }}
           >
-            + Add Plan
+            <i className="ti ti-plus" style={{ fontSize: "16px" }} />
+            Add Plan
           </button>
         </div>
 
@@ -137,10 +149,11 @@ const Plans = () => {
           </div>
         ) : (
           <div
+            className="stagger"
             style={{
               display: "grid",
               gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
-              gap: "16px",
+              gap: "18px",
             }}
           >
             {plans.length === 0 ? (
@@ -159,19 +172,35 @@ const Plans = () => {
                 <div
                   key={plan.id}
                   style={{
-                    background: "var(--bg-card)",
-                    border: `1px solid ${plan.is_active ? "rgba(245,166,35,0.2)" : "var(--border)"}`,
-                    borderRadius: "12px",
+                    background: "var(--glass-bg)",
+                    border: `1px solid ${plan.is_active ? "var(--gold-border)" : "var(--border)"}`,
+                    borderRadius: "var(--radius-lg)",
                     overflow: "hidden",
                     position: "relative",
+                    backdropFilter: "blur(var(--glass-blur)) saturate(160%)",
+                    WebkitBackdropFilter: "blur(var(--glass-blur)) saturate(160%)",
+                    boxShadow:
+                      "var(--shadow-card), inset 0 1px 0 var(--glass-highlight)",
+                    transition:
+                      "transform 0.28s var(--ease-smooth), border-color 0.28s var(--ease-smooth), box-shadow 0.28s var(--ease-smooth)",
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.transform = "translateY(-4px)";
+                    e.currentTarget.style.boxShadow =
+                      "var(--shadow-card-hover), inset 0 1px 0 var(--glass-highlight)";
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.transform = "translateY(0)";
+                    e.currentTarget.style.boxShadow =
+                      "var(--shadow-card), inset 0 1px 0 var(--glass-highlight)";
                   }}
                 >
                   <div
                     style={{
                       height: "3px",
                       background: plan.is_active
-                        ? "linear-gradient(90deg, #F5A623, #D4890A)"
-                        : "#333",
+                        ? "linear-gradient(90deg, transparent, #F5A623, #D4890A, transparent)"
+                        : "rgba(255,255,255,0.08)",
                     }}
                   />
                   <div style={{ padding: "20px" }}>
@@ -186,9 +215,11 @@ const Plans = () => {
                       <div>
                         <div
                           style={{
-                            fontSize: "16px",
-                            fontWeight: "700",
+                            fontFamily: "'Manrope', sans-serif",
+                            fontSize: "17px",
+                            fontWeight: "800",
                             color: "var(--text-primary)",
+                            letterSpacing: "-0.01em",
                           }}
                         >
                           {plan.name}
@@ -211,10 +242,13 @@ const Plans = () => {
                     </div>
                     <div
                       style={{
-                        fontSize: "28px",
+                        fontFamily: "'Manrope', sans-serif",
+                        fontSize: "32px",
                         fontWeight: "800",
                         color: "var(--gold)",
-                        marginBottom: "16px",
+                        marginBottom: "18px",
+                        letterSpacing: "-0.02em",
+                        fontVariantNumeric: "tabular-nums",
                       }}
                     >
                       ₹{Number(plan.price).toLocaleString("en-IN")}
@@ -223,6 +257,7 @@ const Plans = () => {
                           fontSize: "14px",
                           color: "var(--text-muted)",
                           fontWeight: "400",
+                          letterSpacing: 0,
                         }}
                       >
                         /plan
@@ -233,14 +268,20 @@ const Plans = () => {
                         onClick={() => openEdit(plan)}
                         style={{
                           flex: 1,
-                          background: "rgba(245,166,35,0.1)",
-                          border: "1px solid rgba(245,166,35,0.2)",
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          gap: "6px",
+                          background: "var(--gold-light)",
+                          border: "1px solid var(--gold-border)",
                           color: "var(--gold)",
-                          padding: "8px",
+                          padding: "9px",
                           fontSize: "13px",
-                          borderRadius: "6px",
+                          fontWeight: 600,
+                          borderRadius: "var(--radius-sm)",
                         }}
                       >
+                        <i className="ti ti-pencil" style={{ fontSize: "15px" }} />
                         Edit
                       </button>
                       {plan.is_active && (
@@ -248,14 +289,20 @@ const Plans = () => {
                           onClick={() => handleDelete(plan)}
                           style={{
                             flex: 1,
-                            background: "rgba(239,68,68,0.08)",
-                            border: "1px solid rgba(239,68,68,0.2)",
+                            display: "inline-flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            gap: "6px",
+                            background: "var(--danger-bg)",
+                            border: "1px solid rgba(248,113,113,0.25)",
                             color: "var(--danger)",
-                            padding: "8px",
+                            padding: "9px",
                             fontSize: "13px",
-                            borderRadius: "6px",
+                            fontWeight: 600,
+                            borderRadius: "var(--radius-sm)",
                           }}
                         >
+                          <i className="ti ti-ban" style={{ fontSize: "15px" }} />
                           Deactivate
                         </button>
                       )}
@@ -272,27 +319,18 @@ const Plans = () => {
       {showModal && (
         <div className="modal-overlay" onClick={() => setShowModal(false)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                marginBottom: "24px",
-              }}
-            >
-              <h2 className="modal-title" style={{ margin: 0 }}>
-                Create Membership Plan
-              </h2>
+            <div className="modal-header">
+              <div>
+                <div className="modal-title">Create membership plan</div>
+                <div className="modal-subtitle">
+                  Define a name, duration, and price for the new plan.
+                </div>
+              </div>
               <button
+                className="modal-close"
                 onClick={() => setShowModal(false)}
-                style={{
-                  background: "transparent",
-                  color: "var(--text-muted)",
-                  fontSize: "20px",
-                  padding: "0",
-                }}
               >
-                ×
+                <i className="ti ti-x" />
               </button>
             </div>
             <form onSubmit={handleCreate}>
@@ -341,12 +379,11 @@ const Plans = () => {
                   required
                 />
               </div>
-              <div style={{ display: "flex", gap: "12px", marginTop: "8px" }}>
+              <div className="modal-actions">
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
                   className="btn-secondary"
-                  style={{ flex: 1, padding: "12px" }}
                 >
                   Cancel
                 </button>
@@ -354,11 +391,7 @@ const Plans = () => {
                   type="submit"
                   className="btn-primary"
                   disabled={submitting}
-                  style={{
-                    flex: 1,
-                    padding: "12px",
-                    opacity: submitting ? 0.7 : 1,
-                  }}
+                  style={{ opacity: submitting ? 0.7 : 1 }}
                 >
                   {submitting ? "Creating..." : "Create Plan"}
                 </button>
@@ -372,27 +405,16 @@ const Plans = () => {
       {showEditModal && (
         <div className="modal-overlay" onClick={() => setShowEditModal(false)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                marginBottom: "24px",
-              }}
-            >
-              <h2 className="modal-title" style={{ margin: 0 }}>
-                Edit Plan
-              </h2>
+            <div className="modal-header">
+              <div>
+                <div className="modal-title">Edit plan</div>
+                <div className="modal-subtitle">{selectedPlan?.name}</div>
+              </div>
               <button
+                className="modal-close"
                 onClick={() => setShowEditModal(false)}
-                style={{
-                  background: "transparent",
-                  color: "var(--text-muted)",
-                  fontSize: "20px",
-                  padding: "0",
-                }}
               >
-                ×
+                <i className="ti ti-x" />
               </button>
             </div>
             <form onSubmit={handleEdit}>
@@ -453,12 +475,11 @@ const Plans = () => {
                   <option value={0}>Inactive</option>
                 </select>
               </div>
-              <div style={{ display: "flex", gap: "12px", marginTop: "8px" }}>
+              <div className="modal-actions">
                 <button
                   type="button"
                   onClick={() => setShowEditModal(false)}
                   className="btn-secondary"
-                  style={{ flex: 1, padding: "12px" }}
                 >
                   Cancel
                 </button>
@@ -466,11 +487,7 @@ const Plans = () => {
                   type="submit"
                   className="btn-primary"
                   disabled={submitting}
-                  style={{
-                    flex: 1,
-                    padding: "12px",
-                    opacity: submitting ? 0.7 : 1,
-                  }}
+                  style={{ opacity: submitting ? 0.7 : 1 }}
                 >
                   {submitting ? "Saving..." : "Save Changes"}
                 </button>

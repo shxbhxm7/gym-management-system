@@ -43,29 +43,33 @@ const Sidebar = () => {
   return (
     <aside
       style={{
-        width: "240px",
+        width: "248px",
         minHeight: "100vh",
-        background: "#111111",
-        borderRight: "1px solid rgba(255,255,255,0.07)",
+        background: "var(--sidebar-bg)",
+        borderRight: "1px solid var(--border)",
+        backdropFilter: "blur(var(--glass-blur)) saturate(160%)",
+        WebkitBackdropFilter: "blur(var(--glass-blur)) saturate(160%)",
         display: "flex",
         flexDirection: "column",
         flexShrink: 0,
         position: "sticky",
         top: 0,
         height: "100vh",
+        zIndex: 10,
       }}
     >
       <div
         style={{
-          padding: "28px 24px",
-          borderBottom: "1px solid rgba(255,255,255,0.07)",
+          padding: "26px 24px",
+          borderBottom: "1px solid var(--border-subtle)",
         }}
       >
         <div
           style={{
-            fontSize: "24px",
+            fontFamily: "'Manrope', sans-serif",
+            fontSize: "25px",
             fontWeight: "800",
-            background: "linear-gradient(135deg, #F5A623, #D4890A)",
+            background: "linear-gradient(135deg, #ffce7a, #F5A623 55%, #D4890A)",
             WebkitBackgroundClip: "text",
             WebkitTextFillColor: "transparent",
             backgroundClip: "text",
@@ -76,18 +80,19 @@ const Sidebar = () => {
         </div>
         <div
           style={{
-            fontSize: "11px",
-            color: "#555",
-            marginTop: "3px",
-            letterSpacing: "1px",
+            fontSize: "10.5px",
+            color: "var(--text-muted)",
+            marginTop: "4px",
+            letterSpacing: "1.5px",
             textTransform: "uppercase",
+            fontWeight: 600,
           }}
         >
           {isAdmin() ? "Admin Portal" : "Member Portal"}
         </div>
       </div>
 
-      <nav style={{ padding: "16px 0", flex: 1 }}>
+      <nav style={{ padding: "16px 12px", flex: 1, display: "flex", flexDirection: "column", gap: "4px" }}>
         {links.map((link) => (
           <NavLink
             key={link.path}
@@ -96,17 +101,31 @@ const Sidebar = () => {
               display: "flex",
               alignItems: "center",
               gap: "12px",
-              padding: "11px 24px",
+              padding: "11px 14px",
               fontSize: "14px",
               textDecoration: "none",
-              borderLeft: `3px solid ${isActive ? "#F5A623" : "transparent"}`,
-              color: isActive ? "#F5A623" : "#666",
+              borderRadius: "10px",
+              border: `1px solid ${isActive ? "var(--gold-border)" : "transparent"}`,
+              color: isActive ? "var(--gold)" : "var(--text-secondary)",
               background: isActive
-                ? "linear-gradient(90deg, rgba(245,166,35,0.1) 0%, transparent 100%)"
+                ? "linear-gradient(90deg, rgba(245,166,35,0.16), rgba(245,166,35,0.05))"
                 : "transparent",
-              fontWeight: "500",
-              transition: "all 0.2s",
+              fontWeight: isActive ? 700 : 500,
+              boxShadow: isActive ? "inset 0 1px 0 rgba(255,255,255,0.08)" : "none",
+              transition: "all 0.2s cubic-bezier(0.22,1,0.36,1)",
             })}
+            onMouseEnter={(e) => {
+              if (!e.currentTarget.style.background.includes("gradient")) {
+                e.currentTarget.style.background = "rgba(255,255,255,0.05)";
+                e.currentTarget.style.color = "var(--text-primary)";
+              }
+            }}
+            onMouseLeave={(e) => {
+              if (!e.currentTarget.style.background.includes("gradient")) {
+                e.currentTarget.style.background = "transparent";
+                e.currentTarget.style.color = "var(--text-secondary)";
+              }
+            }}
           >
             <i
               className={`ti ${link.icon}`}
@@ -121,7 +140,7 @@ const Sidebar = () => {
       <div
         style={{
           padding: "16px",
-          borderTop: "1px solid rgba(255,255,255,0.07)",
+          borderTop: "1px solid var(--border-subtle)",
         }}
       >
         <div
@@ -130,44 +149,53 @@ const Sidebar = () => {
             alignItems: "center",
             gap: "10px",
             marginBottom: "12px",
+            padding: "8px",
+            borderRadius: "12px",
+            background: "var(--glass-bg)",
+            border: "1px solid var(--border-subtle)",
           }}
         >
           <div
             className="avatar"
             style={{
-              width: "36px",
-              height: "36px",
+              width: "38px",
+              height: "38px",
               fontSize: "13px",
               margin: 0,
             }}
           >
             {getInitials(user?.name)}
           </div>
-          <div>
+          <div style={{ minWidth: 0 }}>
             <div
-              style={{ fontSize: "13px", fontWeight: "600", color: "#E0E0E0" }}
+              style={{
+                fontSize: "13px",
+                fontWeight: "700",
+                color: "var(--text-primary)",
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+              }}
             >
               {user?.name}
             </div>
-            <div style={{ fontSize: "11px", color: "#555", marginTop: "2px" }}>
+            <div style={{ fontSize: "11px", color: "var(--text-muted)", marginTop: "2px" }}>
               {isAdmin() ? "Administrator" : "Member"}
             </div>
           </div>
         </div>
         <button
           onClick={handleLogout}
+          className="btn-secondary"
           style={{
             width: "100%",
-            background: "transparent",
-            border: "1px solid rgba(255,255,255,0.07)",
-            color: "#666",
-            padding: "8px",
+            padding: "9px",
             fontSize: "13px",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
             gap: "8px",
-            borderRadius: "8px",
+            color: "var(--text-secondary)",
           }}
         >
           <i className="ti ti-logout" aria-hidden="true" /> Logout

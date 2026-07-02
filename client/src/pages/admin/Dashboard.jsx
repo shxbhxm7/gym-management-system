@@ -78,7 +78,7 @@ const Dashboard = () => {
       <Sidebar />
       <div className="main-content">
         <Header title="Dashboard" />
-        <div className="stats-grid">
+        <div className="stats-grid stagger">
           <StatCard
             label="Total Clients"
             value={stats?.totalClients ?? 0}
@@ -107,13 +107,15 @@ const Dashboard = () => {
           />
         </div>
 
-        <div className="table-container">
+        <div className="table-container animate-rise" style={{ animationDelay: "0.2s" }}>
           <div className="table-header">
             <span
               style={{
-                fontSize: "15px",
-                fontWeight: "600",
+                fontFamily: "'Manrope', sans-serif",
+                fontSize: "16px",
+                fontWeight: "800",
                 color: "var(--text-primary)",
+                letterSpacing: "-0.01em",
               }}
             >
               Recent Clients
@@ -121,12 +123,16 @@ const Dashboard = () => {
             <a
               href="/admin/clients"
               style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "4px",
                 color: "var(--gold)",
                 fontSize: "13px",
+                fontWeight: 600,
                 textDecoration: "none",
               }}
             >
-              View all →
+              View all <i className="ti ti-arrow-right" style={{ fontSize: "15px" }} />
             </a>
           </div>
           <table>
@@ -138,7 +144,7 @@ const Dashboard = () => {
                 <th>Status</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="stagger">
               {recentClients.length === 0 ? (
                 <tr>
                   <td
