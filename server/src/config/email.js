@@ -9,6 +9,11 @@ const transporter = nodemailer.createTransport({
     user: process.env.EMAIL_USER,
     pass: process.env.EMAIL_PASS,
   },
+  // Without these, a slow/unreachable SMTP server can hang the connection
+  // indefinitely, which blocks any request that awaits sendMail().
+  connectionTimeout: 10000, // 10s to establish TCP connection
+  greetingTimeout: 10000, // 10s to receive SMTP greeting
+  socketTimeout: 15000, // 15s of inactivity before giving up
 });
 
 const verifyEmailConnection = async () => {

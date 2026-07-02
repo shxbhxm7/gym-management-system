@@ -241,12 +241,16 @@ const inviteClient = async (req, res, next) => {
       [clientId, token, expiresAt],
     );
 
-    // Send invite email
-    await sendInviteEmail(email, name, token);
+    // Send invite email — non-blocking. The client record already exists;
+    // email delivery shouldn't hold up the admin's request or fail the
+    // whole operation if the mail server is slow or unreachable.
+    sendInviteEmail(email, name, token).catch((err) => {
+      console.error(`❌ Failed to send invite email to ${email}:`, err.message);
+    });
 
     res.status(201).json({
       success: true,
-      message: `Invite sent to ${email}.`,
+      message: `Invite created for ${email}. Email delivery in progress.`,
       clientId,
     });
   } catch (error) {
