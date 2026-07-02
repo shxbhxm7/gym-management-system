@@ -93,7 +93,12 @@ const Clients = () => {
   };
 
   const handleDeactivate = async (client) => {
-    if (!window.confirm(`Deactivate ${client.name}?`)) return;
+    if (
+      !window.confirm(
+        `Deactivate ${client.name}? Their active plan will be cancelled.`,
+      )
+    )
+      return;
     try {
       await api.delete(`/clients/${client.id}`);
       toast.success("Client deactivated");
@@ -160,9 +165,9 @@ const Clients = () => {
 
   const getStatusBadge = (client) => {
     if (!client.is_active)
-      return <span className="badge badge-expired">Inactive</span>;
+      return <span className="badge badge-neutral">Inactive</span>;
     if (!client.subscription_status)
-      return <span className="badge badge-expired">No Plan</span>;
+      return <span className="badge badge-neutral">No plan</span>;
     const daysLeft = client.subscription_end_date
       ? Math.ceil(
           (new Date(client.subscription_end_date) - new Date()) /
@@ -176,33 +181,48 @@ const Clients = () => {
     return <span className="badge badge-active">Active</span>;
   };
 
+  const activeCount = clients.filter(
+    (c) => c.is_active && c.subscription_status,
+  ).length;
+  const inactiveCount = clients.filter((c) => !c.is_active).length;
+
   return (
     <div className="app-layout">
       <Sidebar />
       <div className="main-content">
-        <Header title="Clients" />
+        <div className="page-header">
+          <div>
+            <div className="page-title">Clients</div>
+            <div className="page-subtitle">
+              Manage member accounts, plans, and payments
+            </div>
+          </div>
+          <button className="btn-primary" onClick={() => setShowModal(true)}>
+            <i className="ti ti-plus" style={{ marginRight: 6 }} />
+            Add client
+          </button>
+        </div>
 
-        {/* Search + Filter + Add */}
-        <div
-          style={{
-            display: "flex",
-            gap: "12px",
-            marginBottom: "20px",
-            alignItems: "center",
-          }}
-        >
-          <div style={{ flex: 1, position: "relative" }}>
-            <i
-              className="ti ti-search"
-              style={{
-                position: "absolute",
-                left: "12px",
-                top: "50%",
-                transform: "translateY(-50%)",
-                color: "var(--text-muted)",
-                fontSize: "16px",
-              }}
-            />
+        {/* Summary strip */}
+        <div className="stat-strip">
+          <div className="stat-chip">
+            <div className="stat-chip-label">Total clients</div>
+            <div className="stat-chip-value">{pagination.total || 0}</div>
+          </div>
+          <div className="stat-chip">
+            <div className="stat-chip-label">Active on this page</div>
+            <div className="stat-chip-value success">{activeCount}</div>
+          </div>
+          <div className="stat-chip">
+            <div className="stat-chip-label">Inactive on this page</div>
+            <div className="stat-chip-value muted">{inactiveCount}</div>
+          </div>
+        </div>
+
+        {/* Toolbar */}
+        <div className="toolbar">
+          <div className="search-wrap">
+            <i className="ti ti-search" />
             <input
               type="text"
               placeholder="Search by name or email..."
@@ -211,7 +231,6 @@ const Clients = () => {
                 setSearch(e.target.value);
                 setPage(1);
               }}
-              style={{ paddingLeft: "38px" }}
             />
           </div>
           <select
@@ -220,32 +239,20 @@ const Clients = () => {
               setStatus(e.target.value);
               setPage(1);
             }}
-            style={{ width: "160px" }}
+            style={{ width: "170px" }}
           >
-            <option value="all">All Status</option>
+            <option value="all">All status</option>
             <option value="active">Active</option>
             <option value="inactive">Inactive</option>
           </select>
-          <button
-            className="btn-primary"
-            onClick={() => setShowModal(true)}
-            style={{ whiteSpace: "nowrap", padding: "10px 20px" }}
-          >
-            + Add Client
-          </button>
         </div>
 
         {/* Table */}
         <div className="table-container">
           <div className="table-header">
-            <span
-              style={{
-                fontSize: "15px",
-                fontWeight: "600",
-                color: "var(--text-primary)",
-              }}
-            >
-              {pagination.total || 0} Clients
+            <span className="table-header-title">
+              {pagination.total || 0}{" "}
+              {pagination.total === 1 ? "client" : "clients"}
             </span>
           </div>
           {loading ? (
@@ -253,124 +260,93 @@ const Clients = () => {
               style={{
                 display: "flex",
                 justifyContent: "center",
-                padding: "40px",
+                padding: "48px",
               }}
             >
               <div
                 className="spinner"
-                style={{ width: "32px", height: "32px" }}
+                style={{ width: "28px", height: "28px" }}
               />
+            </div>
+          ) : clients.length === 0 ? (
+            <div className="empty-state">
+              <i className="ti ti-users" />
+              <div className="empty-state-title">No clients yet</div>
+              <div className="empty-state-sub">
+                {search || status !== "all"
+                  ? "Nothing matches your search or filter."
+                  : "Add your first client to get started."}
+              </div>
             </div>
           ) : (
             <table>
               <thead>
                 <tr>
                   <th>Client</th>
-                  <th>Email</th>
                   <th>Plan</th>
                   <th>Status</th>
                   <th>Joined</th>
-                  <th>Actions</th>
+                  <th style={{ textAlign: "right" }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {clients.length === 0 ? (
-                  <tr>
-                    <td
-                      colSpan={6}
-                      style={{
-                        textAlign: "center",
-                        color: "var(--text-muted)",
-                        padding: "40px",
-                      }}
-                    >
-                      No clients found
+                {clients.map((client) => (
+                  <tr key={client.id}>
+                    <td>
+                      <div style={{ display: "flex", alignItems: "center" }}>
+                        <div
+                          className={`avatar ${!client.is_active ? "faded" : ""}`}
+                        >
+                          {getInitials(client.name)}
+                        </div>
+                        <div>
+                          <div className="client-name">{client.name}</div>
+                          <div className="client-email">{client.email}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td>
+                      {client.plan_name || (
+                        <span style={{ color: "var(--text-muted)" }}>—</span>
+                      )}
+                    </td>
+                    <td>{getStatusBadge(client)}</td>
+                    <td>
+                      {new Date(client.created_at).toLocaleDateString("en-IN", {
+                        day: "numeric",
+                        month: "short",
+                        year: "numeric",
+                      })}
+                    </td>
+                    <td>
+                      <div className="row-actions">
+                        <button
+                          className="icon-btn success"
+                          title="Assign plan"
+                          onClick={() => openAssign(client)}
+                        >
+                          <i className="ti ti-calendar-plus" />
+                        </button>
+                        <button
+                          className="icon-btn gold"
+                          title="Edit client"
+                          onClick={() => openEdit(client)}
+                        >
+                          <i className="ti ti-pencil" />
+                        </button>
+                        {client.is_active && (
+                          <button
+                            className="icon-btn danger"
+                            title="Deactivate client"
+                            onClick={() => handleDeactivate(client)}
+                          >
+                            <i className="ti ti-user-off" />
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
-                ) : (
-                  clients.map((client) => (
-                    <tr key={client.id}>
-                      <td>
-                        <div style={{ display: "flex", alignItems: "center" }}>
-                          <div className="avatar">
-                            {getInitials(client.name)}
-                          </div>
-                          <span
-                            style={{
-                              color: "var(--text-primary)",
-                              fontWeight: "500",
-                            }}
-                          >
-                            {client.name}
-                          </span>
-                        </div>
-                      </td>
-                      <td>{client.email}</td>
-                      <td>{client.plan_name || "—"}</td>
-                      <td>{getStatusBadge(client)}</td>
-                      <td>
-                        {new Date(client.created_at).toLocaleDateString(
-                          "en-IN",
-                        )}
-                      </td>
-                      <td>
-                        <div style={{ display: "flex", gap: "8px" }}>
-                          <button
-                            onClick={() => openAssign(client)}
-                            style={{
-                              background: "rgba(34,197,94,0.1)",
-                              border: "1px solid rgba(34,197,94,0.2)",
-                              color: "#22c55e",
-                              padding: "6px 12px",
-                              fontSize: "12px",
-                              borderRadius: "6px",
-                            }}
-                          >
-                            Assign Plan
-                          </button>
-                          <button
-                            onClick={() => openEdit(client)}
-                            style={{
-                              background: "rgba(245,166,35,0.1)",
-                              border: "1px solid rgba(245,166,35,0.2)",
-                              color: "var(--gold)",
-                              padding: "6px 12px",
-                              fontSize: "12px",
-                              borderRadius: "6px",
-                            }}
-                          >
-                            Edit
-                          </button>
-                          {client.is_active ? (
-                            <button
-                              onClick={() => handleDeactivate(client)}
-                              style={{
-                                background: "rgba(239,68,68,0.1)",
-                                border: "1px solid rgba(239,68,68,0.2)",
-                                color: "var(--danger)",
-                                padding: "6px 12px",
-                                fontSize: "12px",
-                                borderRadius: "6px",
-                              }}
-                            >
-                              Deactivate
-                            </button>
-                          ) : (
-                            <span
-                              style={{
-                                color: "var(--text-muted)",
-                                fontSize: "12px",
-                                padding: "6px 12px",
-                              }}
-                            >
-                              Inactive
-                            </span>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))
-                )}
+                ))}
               </tbody>
             </table>
           )}
@@ -424,42 +400,23 @@ const Clients = () => {
       {showModal && (
         <div className="modal-overlay" onClick={() => setShowModal(false)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                marginBottom: "24px",
-              }}
-            >
-              <h2 className="modal-title" style={{ margin: 0 }}>
-                Add New Client
-              </h2>
+            <div className="modal-header">
+              <div>
+                <div className="modal-title">Add new client</div>
+                <div className="modal-subtitle">
+                  We'll email them a link to set their password.
+                </div>
+              </div>
               <button
+                className="modal-close"
                 onClick={() => setShowModal(false)}
-                style={{
-                  background: "transparent",
-                  color: "var(--text-muted)",
-                  fontSize: "20px",
-                  padding: "0",
-                }}
               >
-                ×
+                <i className="ti ti-x" />
               </button>
             </div>
-            <p
-              style={{
-                color: "var(--text-muted)",
-                fontSize: "13px",
-                marginBottom: "20px",
-              }}
-            >
-              An invite link will be sent to the client's email to set their
-              password.
-            </p>
             <form onSubmit={handleInvite}>
               <div className="form-group">
-                <label className="form-label">Full Name</label>
+                <label className="form-label">Full name</label>
                 <input
                   type="text"
                   placeholder="e.g. Rahul Verma"
@@ -471,7 +428,7 @@ const Clients = () => {
                 />
               </div>
               <div className="form-group">
-                <label className="form-label">Email Address</label>
+                <label className="form-label">Email address</label>
                 <input
                   type="email"
                   placeholder="rahul@email.com"
@@ -482,12 +439,11 @@ const Clients = () => {
                   required
                 />
               </div>
-              <div style={{ display: "flex", gap: "12px", marginTop: "8px" }}>
+              <div className="modal-actions">
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
                   className="btn-secondary"
-                  style={{ flex: 1, padding: "12px" }}
                 >
                   Cancel
                 </button>
@@ -495,13 +451,8 @@ const Clients = () => {
                   type="submit"
                   className="btn-primary"
                   disabled={submitting}
-                  style={{
-                    flex: 1,
-                    padding: "12px",
-                    opacity: submitting ? 0.7 : 1,
-                  }}
                 >
-                  {submitting ? "Sending..." : "Send Invite"}
+                  {submitting ? "Sending..." : "Send invite"}
                 </button>
               </div>
             </form>
@@ -513,32 +464,18 @@ const Clients = () => {
       {showEditModal && (
         <div className="modal-overlay" onClick={() => setShowEditModal(false)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                marginBottom: "24px",
-              }}
-            >
-              <h2 className="modal-title" style={{ margin: 0 }}>
-                Edit Client
-              </h2>
+            <div className="modal-header">
+              <div className="modal-title">Edit client</div>
               <button
+                className="modal-close"
                 onClick={() => setShowEditModal(false)}
-                style={{
-                  background: "transparent",
-                  color: "var(--text-muted)",
-                  fontSize: "20px",
-                  padding: "0",
-                }}
               >
-                ×
+                <i className="ti ti-x" />
               </button>
             </div>
             <form onSubmit={handleEdit}>
               <div className="form-group">
-                <label className="form-label">Full Name</label>
+                <label className="form-label">Full name</label>
                 <input
                   type="text"
                   value={editData.name}
@@ -562,13 +499,17 @@ const Clients = () => {
                   <option value={1}>Active</option>
                   <option value={0}>Inactive</option>
                 </select>
+                {editData.is_active === 0 && (
+                  <div className="form-hint">
+                    Setting this to inactive will cancel their active plan.
+                  </div>
+                )}
               </div>
-              <div style={{ display: "flex", gap: "12px", marginTop: "8px" }}>
+              <div className="modal-actions">
                 <button
                   type="button"
                   onClick={() => setShowEditModal(false)}
                   className="btn-secondary"
-                  style={{ flex: 1, padding: "12px" }}
                 >
                   Cancel
                 </button>
@@ -576,13 +517,8 @@ const Clients = () => {
                   type="submit"
                   className="btn-primary"
                   disabled={submitting}
-                  style={{
-                    flex: 1,
-                    padding: "12px",
-                    opacity: submitting ? 0.7 : 1,
-                  }}
                 >
-                  {submitting ? "Saving..." : "Save Changes"}
+                  {submitting ? "Saving..." : "Save changes"}
                 </button>
               </div>
             </form>
@@ -597,32 +533,21 @@ const Clients = () => {
           onClick={() => setShowAssignModal(false)}
         >
           <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                marginBottom: "24px",
-              }}
-            >
-              <h2 className="modal-title" style={{ margin: 0 }}>
-                Assign Plan to {assignClient?.name}
-              </h2>
+            <div className="modal-header">
+              <div>
+                <div className="modal-title">Assign plan</div>
+                <div className="modal-subtitle">For {assignClient?.name}</div>
+              </div>
               <button
+                className="modal-close"
                 onClick={() => setShowAssignModal(false)}
-                style={{
-                  background: "transparent",
-                  color: "var(--text-muted)",
-                  fontSize: "20px",
-                  padding: "0",
-                }}
               >
-                ×
+                <i className="ti ti-x" />
               </button>
             </div>
             <form onSubmit={handleAssignPlan}>
               <div className="form-group">
-                <label className="form-label">Membership Plan</label>
+                <label className="form-label">Membership plan</label>
                 <select
                   value={assignData.plan_id}
                   onChange={(e) =>
@@ -640,37 +565,42 @@ const Clients = () => {
                   ))}
                 </select>
               </div>
-              <div className="form-group">
-                <label className="form-label">Start Date</label>
-                <input
-                  type="date"
-                  value={assignData.start_date}
-                  onChange={(e) =>
-                    setAssignData({ ...assignData, start_date: e.target.value })
-                  }
-                  required
-                />
+              <div className="form-row">
+                <div className="form-group">
+                  <label className="form-label">Start date</label>
+                  <input
+                    type="date"
+                    value={assignData.start_date}
+                    onChange={(e) =>
+                      setAssignData({
+                        ...assignData,
+                        start_date: e.target.value,
+                      })
+                    }
+                    required
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Payment method</label>
+                  <select
+                    value={assignData.payment_method}
+                    onChange={(e) =>
+                      setAssignData({
+                        ...assignData,
+                        payment_method: e.target.value,
+                      })
+                    }
+                  >
+                    <option value="cash">Cash</option>
+                    <option value="upi">UPI</option>
+                    <option value="card">Card</option>
+                    <option value="bank_transfer">Bank transfer</option>
+                    <option value="other">Other</option>
+                  </select>
+                </div>
               </div>
               <div className="form-group">
-                <label className="form-label">Payment Method</label>
-                <select
-                  value={assignData.payment_method}
-                  onChange={(e) =>
-                    setAssignData({
-                      ...assignData,
-                      payment_method: e.target.value,
-                    })
-                  }
-                >
-                  <option value="cash">Cash</option>
-                  <option value="upi">UPI</option>
-                  <option value="card">Card</option>
-                  <option value="bank_transfer">Bank Transfer</option>
-                  <option value="other">Other</option>
-                </select>
-              </div>
-              <div className="form-group">
-                <label className="form-label">Reference Note (optional)</label>
+                <label className="form-label">Reference note (optional)</label>
                 <input
                   type="text"
                   placeholder="e.g. UPI transaction ID"
@@ -683,12 +613,11 @@ const Clients = () => {
                   }
                 />
               </div>
-              <div style={{ display: "flex", gap: "12px", marginTop: "8px" }}>
+              <div className="modal-actions">
                 <button
                   type="button"
                   onClick={() => setShowAssignModal(false)}
                   className="btn-secondary"
-                  style={{ flex: 1, padding: "12px" }}
                 >
                   Cancel
                 </button>
@@ -696,13 +625,8 @@ const Clients = () => {
                   type="submit"
                   className="btn-primary"
                   disabled={submitting}
-                  style={{
-                    flex: 1,
-                    padding: "12px",
-                    opacity: submitting ? 0.7 : 1,
-                  }}
                 >
-                  {submitting ? "Assigning..." : "Assign Plan"}
+                  {submitting ? "Assigning..." : "Assign plan"}
                 </button>
               </div>
             </form>
