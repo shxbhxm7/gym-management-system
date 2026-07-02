@@ -152,6 +152,16 @@ const updateClient = async (req, res, next) => {
       [name, is_active, clientId, gymId],
     );
 
+    // If admin is deactivating the client via edit modal, also cancel
+    // any active subscription so re-activation/reassignment behaves cleanly.
+    if (parseInt(is_active) === 0) {
+      await pool.query(
+        `UPDATE subscriptions SET status = 'cancelled' 
+         WHERE client_id = ? AND status = 'active'`,
+        [clientId],
+      );
+    }
+
     res.json({
       success: true,
       message: "Client updated successfully.",
@@ -186,6 +196,15 @@ const deleteClient = async (req, res, next) => {
     await pool.query(
       "UPDATE clients SET is_active = 0 WHERE id = ? AND gym_id = ?",
       [clientId, gymId],
+    );
+
+    // Cancel any active subscription — an inactive client shouldn't be
+    // holding a live membership, and this prevents a stale "active"
+    // subscription from blocking a future reassignment.
+    await pool.query(
+      `UPDATE subscriptions SET status = 'cancelled' 
+       WHERE client_id = ? AND status = 'active'`,
+      [clientId],
     );
 
     res.json({
