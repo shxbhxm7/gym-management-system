@@ -6,22 +6,19 @@ import toast from "react-hot-toast";
 
 const Clients = () => {
   const [clients, setClients] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
   const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
+  const [pagination, setPagination] = useState({});
+  const [showModal, setShowModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
-  const [editingClient, setEditingClient] = useState(null);
-  const [editData, setEditData] = useState({
-    name: "",
-    email: "",
-    phone: "",
-    address: "",
-  });
+  const [selectedClient, setSelectedClient] = useState(null);
+  const [formData, setFormData] = useState({ name: "", email: "" });
+  const [editData, setEditData] = useState({ name: "", is_active: 1 });
   const [submitting, setSubmitting] = useState(false);
 
-  // Assign Plan State
+  // --- Assign Plan state ---
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [assignClient, setAssignClient] = useState(null);
   const [plans, setPlans] = useState([]);
@@ -32,15 +29,14 @@ const Clients = () => {
     reference_note: "",
   });
 
-  // Fetch Clients
   const fetchClients = async () => {
     setLoading(true);
     try {
-      const res = await api.get("/clients", {
-        params: { search, status, page, limit: 10 },
-      });
-      setClients(res.data.data || []);
-      setTotalPages(res.data.totalPages || 1);
+      const res = await api.get(
+        `/clients?search=${search}&status=${status}&page=${page}&limit=10`,
+      );
+      setClients(res.data.data);
+      setPagination(res.data.pagination);
     } catch (error) {
       toast.error("Failed to load clients");
     } finally {
@@ -48,12 +44,10 @@ const Clients = () => {
     }
   };
 
-  // Fetch Plans
   const fetchPlans = async () => {
     try {
       const res = await api.get("/plans");
-      const activePlans = res.data.data?.filter((p) => p.is_active) || [];
-      setPlans(activePlans);
+      setPlans(res.data.data.filter((p) => p.is_active));
     } catch (error) {
       toast.error("Failed to load plans");
     }
@@ -67,45 +61,55 @@ const Clients = () => {
     fetchPlans();
   }, []);
 
-  // Edit Client
-  const openEdit = (client) => {
-    setEditingClient(client);
-    setEditData({
-      name: client.name,
-      email: client.email,
-      phone: client.phone || "",
-      address: client.address || "",
-    });
-    setShowEditModal(true);
+  const handleInvite = async (e) => {
+    e.preventDefault();
+    setSubmitting(true);
+    try {
+      await api.post("/auth/invite-client", formData);
+      toast.success(`Invite sent to ${formData.email}`);
+      setShowModal(false);
+      setFormData({ name: "", email: "" });
+      fetchClients();
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Failed to send invite");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleEdit = async (e) => {
     e.preventDefault();
     setSubmitting(true);
     try {
-      await api.put(`/clients/${editingClient.id}`, editData);
+      await api.put(`/clients/${selectedClient.id}`, editData);
       toast.success("Client updated successfully");
       setShowEditModal(false);
       fetchClients();
     } catch (error) {
-      toast.error(error.response?.data?.message || "Failed to update client");
+      toast.error("Failed to update client");
     } finally {
       setSubmitting(false);
     }
   };
 
-  // Assign Plan
-  const openAssign = (client) => {
-    setAssignClient(client);
-    setAssignData({
-      plan_id: "",
-      start_date: new Date().toISOString().split("T")[0],
-      payment_method: "cash",
-      reference_note: "",
-    });
-    setShowAssignModal(true);
+  const handleDeactivate = async (client) => {
+    if (!window.confirm(`Deactivate ${client.name}?`)) return;
+    try {
+      await api.delete(`/clients/${client.id}`);
+      toast.success("Client deactivated");
+      fetchClients();
+    } catch (error) {
+      toast.error("Failed to deactivate client");
+    }
   };
 
+  const openEdit = (client) => {
+    setSelectedClient(client);
+    setEditData({ name: client.name, is_active: client.is_active });
+    setShowEditModal(true);
+  };
+
+  // --- Assign Plan handlers ---
   const handleAssignPlan = async (e) => {
     e.preventDefault();
     setSubmitting(true);
@@ -133,647 +137,449 @@ const Clients = () => {
     }
   };
 
-  return (
-    <div style={{ display: "flex", height: "100vh", background: "#f8fafc" }}>
-      <Sidebar />
-      <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
-        <Header />
-        
-        <div style={{ 
-          flex: 1, 
-          padding: "32px", 
-          overflow: "auto",
-          background: "#f8fafc"
-        }}>
-          {/* Page Header */}
-          <div style={{ 
-            display: "flex", 
-            justifyContent: "space-between", 
-            alignItems: "center", 
-            marginBottom: "28px",
-            flexWrap: "wrap",
-            gap: "12px"
-          }}>
-            <div>
-              <h1 style={{ 
-                fontSize: "24px", 
-                fontWeight: "600", 
-                color: "#0f172a",
-                margin: 0,
-                letterSpacing: "-0.5px"
-              }}>
-                Clients
-              </h1>
-              <p style={{ 
-                fontSize: "14px", 
-                color: "#64748b",
-                margin: "4px 0 0 0"
-              }}>
-                Manage your gym members and their memberships
-              </p>
-            </div>
-            <button
-              onClick={() => toast.info("Invite feature coming soon")}
-              style={{
-                padding: "10px 24px",
-                borderRadius: "8px",
-                border: "none",
-                background: "#0f172a",
-                color: "#fff",
-                cursor: "pointer",
-                fontSize: "14px",
-                fontWeight: "500",
-                display: "flex",
-                alignItems: "center",
-                gap: "8px",
-                transition: "all 0.2s",
-              }}
-              onMouseEnter={(e) => {
-                e.target.style.background = "#1e293b";
-              }}
-              onMouseLeave={(e) => {
-                e.target.style.background = "#0f172a";
-              }}
-            >
-              <span style={{ fontSize: "18px", lineHeight: "1" }}>+</span> Invite Client
-            </button>
-          </div>
+  const openAssign = (client) => {
+    setAssignClient(client);
+    setAssignData({
+      plan_id: "",
+      start_date: new Date().toISOString().split("T")[0],
+      payment_method: "cash",
+      reference_note: "",
+    });
+    setShowAssignModal(true);
+  };
 
-          {/* Filters Bar */}
-          <div style={{
+  const getInitials = (name) => {
+    if (!name) return "?";
+    return name
+      .split(" ")
+      .map((n) => n[0])
+      .join("")
+      .toUpperCase()
+      .slice(0, 2);
+  };
+
+  const getStatusBadge = (client) => {
+    if (!client.is_active)
+      return <span className="badge badge-expired">Inactive</span>;
+    if (!client.subscription_status)
+      return <span className="badge badge-expired">No Plan</span>;
+    const daysLeft = client.subscription_end_date
+      ? Math.ceil(
+          (new Date(client.subscription_end_date) - new Date()) /
+            (1000 * 60 * 60 * 24),
+        )
+      : 0;
+    if (daysLeft < 0)
+      return <span className="badge badge-expired">Expired</span>;
+    if (daysLeft <= 7)
+      return <span className="badge badge-expiring">{daysLeft}d left</span>;
+    return <span className="badge badge-active">Active</span>;
+  };
+
+  return (
+    <div className="app-layout">
+      <Sidebar />
+      <div className="main-content">
+        <Header title="Clients" />
+
+        {/* Search + Filter + Add */}
+        <div
+          style={{
             display: "flex",
             gap: "12px",
-            marginBottom: "24px",
-            flexWrap: "wrap",
-            background: "#fff",
-            padding: "16px 20px",
-            borderRadius: "12px",
-            boxShadow: "0 1px 3px rgba(0,0,0,0.06)",
-            border: "1px solid #e2e8f0",
-            alignItems: "center"
-          }}>
-            <div style={{ flex: 1, minWidth: "200px", position: "relative" }}>
-              <span style={{
+            marginBottom: "20px",
+            alignItems: "center",
+          }}
+        >
+          <div style={{ flex: 1, position: "relative" }}>
+            <i
+              className="ti ti-search"
+              style={{
                 position: "absolute",
                 left: "12px",
                 top: "50%",
                 transform: "translateY(-50%)",
-                color: "#94a3b8",
-                fontSize: "14px"
-              }}>🔍</span>
-              <input
-                type="text"
-                placeholder="Search clients..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                style={{
-                  width: "100%",
-                  padding: "10px 12px 10px 38px",
-                  borderRadius: "8px",
-                  border: "1px solid #e2e8f0",
-                  fontSize: "14px",
-                  outline: "none",
-                  transition: "border-color 0.2s",
-                  background: "#f8fafc"
-                }}
-                onFocus={(e) => {
-                  e.target.style.borderColor = "#0f172a";
-                  e.target.style.background = "#fff";
-                }}
-                onBlur={(e) => {
-                  e.target.style.borderColor = "#e2e8f0";
-                  e.target.style.background = "#f8fafc";
-                }}
-              />
-            </div>
-            
-            <select
-              value={status}
-              onChange={(e) => setStatus(e.target.value)}
-              style={{
-                padding: "10px 16px",
-                borderRadius: "8px",
-                border: "1px solid #e2e8f0",
-                fontSize: "14px",
-                background: "#f8fafc",
-                outline: "none",
-                color: "#0f172a",
-                cursor: "pointer",
-                minWidth: "150px",
-                transition: "border-color 0.2s"
+                color: "var(--text-muted)",
+                fontSize: "16px",
               }}
-              onFocus={(e) => e.target.style.borderColor = "#0f172a"}
-              onBlur={(e) => e.target.style.borderColor = "#e2e8f0"}
-            >
-              <option value="all">All Status</option>
-              <option value="active">Active</option>
-              <option value="inactive">Inactive</option>
-            </select>
+            />
+            <input
+              type="text"
+              placeholder="Search by name or email..."
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              style={{ paddingLeft: "38px" }}
+            />
+          </div>
+          <select
+            value={status}
+            onChange={(e) => {
+              setStatus(e.target.value);
+              setPage(1);
+            }}
+            style={{ width: "160px" }}
+          >
+            <option value="all">All Status</option>
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+          </select>
+          <button
+            className="btn-primary"
+            onClick={() => setShowModal(true)}
+            style={{ whiteSpace: "nowrap", padding: "10px 20px" }}
+          >
+            + Add Client
+          </button>
+        </div>
 
-            <span style={{ 
-              fontSize: "13px", 
-              color: "#94a3b8",
-              marginLeft: "auto"
-            }}>
-              {clients.length} {clients.length === 1 ? "client" : "clients"} found
+        {/* Table */}
+        <div className="table-container">
+          <div className="table-header">
+            <span
+              style={{
+                fontSize: "15px",
+                fontWeight: "600",
+                color: "var(--text-primary)",
+              }}
+            >
+              {pagination.total || 0} Clients
             </span>
           </div>
-
-          {/* Table Card */}
-          <div style={{
-            background: "#fff",
-            borderRadius: "12px",
-            boxShadow: "0 1px 3px rgba(0,0,0,0.06)",
-            border: "1px solid #e2e8f0",
-            overflow: "hidden"
-          }}>
-            <div style={{ overflowX: "auto" }}>
-              <table style={{ 
-                width: "100%", 
-                borderCollapse: "collapse",
-                fontSize: "14px"
-              }}>
-                <thead>
-                  <tr style={{ 
-                    borderBottom: "1px solid #e2e8f0",
-                    background: "#f8fafc"
-                  }}>
-                    <th style={{ 
-                      textAlign: "left", 
-                      padding: "14px 20px",
-                      fontWeight: "600",
-                      color: "#475569",
-                      fontSize: "12px",
-                      textTransform: "uppercase",
-                      letterSpacing: "0.5px"
-                    }}>Client</th>
-                    <th style={{ 
-                      textAlign: "left", 
-                      padding: "14px 20px",
-                      fontWeight: "600",
-                      color: "#475569",
-                      fontSize: "12px",
-                      textTransform: "uppercase",
-                      letterSpacing: "0.5px"
-                    }}>Email</th>
-                    <th style={{ 
-                      textAlign: "left", 
-                      padding: "14px 20px",
-                      fontWeight: "600",
-                      color: "#475569",
-                      fontSize: "12px",
-                      textTransform: "uppercase",
-                      letterSpacing: "0.5px"
-                    }}>Phone</th>
-                    <th style={{ 
-                      textAlign: "left", 
-                      padding: "14px 20px",
-                      fontWeight: "600",
-                      color: "#475569",
-                      fontSize: "12px",
-                      textTransform: "uppercase",
-                      letterSpacing: "0.5px"
-                    }}>Status</th>
-                    <th style={{ 
-                      textAlign: "right", 
-                      padding: "14px 20px",
-                      fontWeight: "600",
-                      color: "#475569",
-                      fontSize: "12px",
-                      textTransform: "uppercase",
-                      letterSpacing: "0.5px"
-                    }}>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {loading ? (
-                    <tr>
-                      <td colSpan="5" style={{ 
-                        textAlign: "center", 
-                        padding: "48px",
-                        color: "#94a3b8"
-                      }}>
-                        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "8px" }}>
-                          <span style={{ fontSize: "24px" }}>⏳</span>
-                          <span>Loading clients...</span>
-                        </div>
-                      </td>
-                    </tr>
-                  ) : clients.length === 0 ? (
-                    <tr>
-                      <td colSpan="5" style={{ 
-                        textAlign: "center", 
-                        padding: "48px",
-                        color: "#94a3b8"
-                      }}>
-                        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "8px" }}>
-                          <span style={{ fontSize: "32px" }}>👤</span>
-                          <span style={{ fontWeight: "500", color: "#475569" }}>No clients found</span>
-                          <span style={{ fontSize: "13px" }}>Try adjusting your search or filters</span>
-                        </div>
-                      </td>
-                    </tr>
-                  ) : (
-                    clients.map((client, index) => (
-                      <tr 
-                        key={client.id} 
-                        style={{ 
-                          borderBottom: index === clients.length - 1 ? "none" : "1px solid #f1f5f9",
-                          transition: "background 0.15s"
-                        }}
-                        onMouseEnter={(e) => e.currentTarget.style.background = "#f8fafc"}
-                        onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}
-                      >
-                        <td style={{ padding: "14px 20px", fontWeight: "500", color: "#0f172a" }}>
-                          {client.name}
-                        </td>
-                        <td style={{ padding: "14px 20px", color: "#64748b" }}>
-                          {client.email}
-                        </td>
-                        <td style={{ padding: "14px 20px", color: "#64748b" }}>
-                          {client.phone || "—"}
-                        </td>
-                        <td style={{ padding: "14px 20px" }}>
-                          <span style={{
-                            display: "inline-block",
-                            padding: "4px 14px",
-                            borderRadius: "20px",
-                            fontSize: "12px",
-                            fontWeight: "500",
-                            background: client.status === "active" 
-                              ? "rgba(34,197,94,0.12)" 
-                              : "rgba(239,68,68,0.1)",
-                            color: client.status === "active" 
-                              ? "#16a34a" 
-                              : "#dc2626",
-                          }}>
-                            {client.status === "active" ? "● Active" : "○ Inactive"}
-                          </span>
-                        </td>
-                        <td style={{ padding: "10px 20px" }}>
-                          <div style={{ 
-                            display: "flex", 
-                            gap: "8px", 
-                            justifyContent: "flex-end",
-                            flexWrap: "wrap"
-                          }}>
-                            <button
-                              onClick={() => openAssign(client)}
-                              style={{
-                                padding: "6px 14px",
-                                fontSize: "12px",
-                                fontWeight: "500",
-                                borderRadius: "6px",
-                                border: "none",
-                                background: "rgba(34,197,94,0.1)",
-                                color: "#16a34a",
-                                cursor: "pointer",
-                                transition: "all 0.2s",
-                                display: "flex",
-                                alignItems: "center",
-                                gap: "4px"
-                              }}
-                              onMouseEnter={(e) => {
-                                e.target.style.background = "rgba(34,197,94,0.2)";
-                              }}
-                              onMouseLeave={(e) => {
-                                e.target.style.background = "rgba(34,197,94,0.1)";
-                              }}
-                            >
-                              📋 Assign Plan
-                            </button>
-                            <button
-                              onClick={() => openEdit(client)}
-                              style={{
-                                padding: "6px 14px",
-                                fontSize: "12px",
-                                fontWeight: "500",
-                                borderRadius: "6px",
-                                border: "1px solid #e2e8f0",
-                                background: "#fff",
-                                color: "#475569",
-                                cursor: "pointer",
-                                transition: "all 0.2s"
-                              }}
-                              onMouseEnter={(e) => {
-                                e.target.style.background = "#f1f5f9";
-                                e.target.style.borderColor = "#94a3b8";
-                              }}
-                              onMouseLeave={(e) => {
-                                e.target.style.background = "#fff";
-                                e.target.style.borderColor = "#e2e8f0";
-                              }}
-                            >
-                              ✎ Edit
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+          {loading ? (
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "center",
+                padding: "40px",
+              }}
+            >
+              <div
+                className="spinner"
+                style={{ width: "32px", height: "32px" }}
+              />
             </div>
+          ) : (
+            <table>
+              <thead>
+                <tr>
+                  <th>Client</th>
+                  <th>Email</th>
+                  <th>Plan</th>
+                  <th>Status</th>
+                  <th>Joined</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {clients.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={6}
+                      style={{
+                        textAlign: "center",
+                        color: "var(--text-muted)",
+                        padding: "40px",
+                      }}
+                    >
+                      No clients found
+                    </td>
+                  </tr>
+                ) : (
+                  clients.map((client) => (
+                    <tr key={client.id}>
+                      <td>
+                        <div style={{ display: "flex", alignItems: "center" }}>
+                          <div className="avatar">
+                            {getInitials(client.name)}
+                          </div>
+                          <span
+                            style={{
+                              color: "var(--text-primary)",
+                              fontWeight: "500",
+                            }}
+                          >
+                            {client.name}
+                          </span>
+                        </div>
+                      </td>
+                      <td>{client.email}</td>
+                      <td>{client.plan_name || "—"}</td>
+                      <td>{getStatusBadge(client)}</td>
+                      <td>
+                        {new Date(client.created_at).toLocaleDateString(
+                          "en-IN",
+                        )}
+                      </td>
+                      <td>
+                        <div style={{ display: "flex", gap: "8px" }}>
+                          <button
+                            onClick={() => openAssign(client)}
+                            style={{
+                              background: "rgba(34,197,94,0.1)",
+                              border: "1px solid rgba(34,197,94,0.2)",
+                              color: "#22c55e",
+                              padding: "6px 12px",
+                              fontSize: "12px",
+                              borderRadius: "6px",
+                            }}
+                          >
+                            Assign Plan
+                          </button>
+                          <button
+                            onClick={() => openEdit(client)}
+                            style={{
+                              background: "rgba(245,166,35,0.1)",
+                              border: "1px solid rgba(245,166,35,0.2)",
+                              color: "var(--gold)",
+                              padding: "6px 12px",
+                              fontSize: "12px",
+                              borderRadius: "6px",
+                            }}
+                          >
+                            Edit
+                          </button>
+                          {client.is_active ? (
+                            <button
+                              onClick={() => handleDeactivate(client)}
+                              style={{
+                                background: "rgba(239,68,68,0.1)",
+                                border: "1px solid rgba(239,68,68,0.2)",
+                                color: "var(--danger)",
+                                padding: "6px 12px",
+                                fontSize: "12px",
+                                borderRadius: "6px",
+                              }}
+                            >
+                              Deactivate
+                            </button>
+                          ) : (
+                            <span
+                              style={{
+                                color: "var(--text-muted)",
+                                fontSize: "12px",
+                                padding: "6px 12px",
+                              }}
+                            >
+                              Inactive
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          )}
+        </div>
 
-            {/* Pagination */}
-            {clients.length > 0 && (
-              <div style={{
+        {/* Pagination */}
+        {pagination.totalPages > 1 && (
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "center",
+              gap: "8px",
+              marginTop: "16px",
+            }}
+          >
+            <button
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              disabled={page === 1}
+              className="btn-secondary"
+              style={{ padding: "8px 16px", opacity: page === 1 ? 0.5 : 1 }}
+            >
+              Previous
+            </button>
+            <span
+              style={{
+                color: "var(--text-muted)",
+                padding: "8px 16px",
+                fontSize: "14px",
+              }}
+            >
+              Page {page} of {pagination.totalPages}
+            </span>
+            <button
+              onClick={() =>
+                setPage((p) => Math.min(pagination.totalPages, p + 1))
+              }
+              disabled={page === pagination.totalPages}
+              className="btn-secondary"
+              style={{
+                padding: "8px 16px",
+                opacity: page === pagination.totalPages ? 0.5 : 1,
+              }}
+            >
+              Next
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Add Client Modal */}
+      {showModal && (
+        <div className="modal-overlay" onClick={() => setShowModal(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <div
+              style={{
                 display: "flex",
                 justifyContent: "space-between",
                 alignItems: "center",
-                padding: "14px 20px",
-                borderTop: "1px solid #e2e8f0",
-                background: "#f8fafc",
-                flexWrap: "wrap",
-                gap: "8px"
-              }}>
-                <span style={{ fontSize: "13px", color: "#64748b" }}>
-                  Page {page} of {totalPages}
-                </span>
-                <div style={{ display: "flex", gap: "6px" }}>
-                  <button
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    disabled={page === 1}
-                    style={{
-                      padding: "6px 14px",
-                      borderRadius: "6px",
-                      border: "1px solid #e2e8f0",
-                      background: "#fff",
-                      fontSize: "13px",
-                      cursor: page === 1 ? "not-allowed" : "pointer",
-                      opacity: page === 1 ? 0.5 : 1,
-                      color: "#475569",
-                      transition: "all 0.2s"
-                    }}
-                    onMouseEnter={(e) => {
-                      if (page !== 1) {
-                        e.target.style.background = "#f1f5f9";
-                      }
-                    }}
-                    onMouseLeave={(e) => {
-                      e.target.style.background = "#fff";
-                    }}
-                  >
-                    ← Previous
-                  </button>
-                  <button
-                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                    disabled={page === totalPages}
-                    style={{
-                      padding: "6px 14px",
-                      borderRadius: "6px",
-                      border: "1px solid #e2e8f0",
-                      background: "#fff",
-                      fontSize: "13px",
-                      cursor: page === totalPages ? "not-allowed" : "pointer",
-                      opacity: page === totalPages ? 0.5 : 1,
-                      color: "#475569",
-                      transition: "all 0.2s"
-                    }}
-                    onMouseEnter={(e) => {
-                      if (page !== totalPages) {
-                        e.target.style.background = "#f1f5f9";
-                      }
-                    }}
-                    onMouseLeave={(e) => {
-                      e.target.style.background = "#fff";
-                    }}
-                  >
-                    Next →
-                  </button>
-                </div>
+                marginBottom: "24px",
+              }}
+            >
+              <h2 className="modal-title" style={{ margin: 0 }}>
+                Add New Client
+              </h2>
+              <button
+                onClick={() => setShowModal(false)}
+                style={{
+                  background: "transparent",
+                  color: "var(--text-muted)",
+                  fontSize: "20px",
+                  padding: "0",
+                }}
+              >
+                ×
+              </button>
+            </div>
+            <p
+              style={{
+                color: "var(--text-muted)",
+                fontSize: "13px",
+                marginBottom: "20px",
+              }}
+            >
+              An invite link will be sent to the client's email to set their
+              password.
+            </p>
+            <form onSubmit={handleInvite}>
+              <div className="form-group">
+                <label className="form-label">Full Name</label>
+                <input
+                  type="text"
+                  placeholder="e.g. Rahul Verma"
+                  value={formData.name}
+                  onChange={(e) =>
+                    setFormData({ ...formData, name: e.target.value })
+                  }
+                  required
+                />
               </div>
-            )}
+              <div className="form-group">
+                <label className="form-label">Email Address</label>
+                <input
+                  type="email"
+                  placeholder="rahul@email.com"
+                  value={formData.email}
+                  onChange={(e) =>
+                    setFormData({ ...formData, email: e.target.value })
+                  }
+                  required
+                />
+              </div>
+              <div style={{ display: "flex", gap: "12px", marginTop: "8px" }}>
+                <button
+                  type="button"
+                  onClick={() => setShowModal(false)}
+                  className="btn-secondary"
+                  style={{ flex: 1, padding: "12px" }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="btn-primary"
+                  disabled={submitting}
+                  style={{
+                    flex: 1,
+                    padding: "12px",
+                    opacity: submitting ? 0.7 : 1,
+                  }}
+                >
+                  {submitting ? "Sending..." : "Send Invite"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
-      </div>
+      )}
 
-      {/* EDIT MODAL */}
+      {/* Edit Client Modal */}
       {showEditModal && (
-        <div
-          style={{
-            position: "fixed",
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            background: "rgba(15,23,42,0.6)",
-            backdropFilter: "blur(4px)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            zIndex: 1000,
-            animation: "fadeIn 0.2s ease"
-          }}
-          onClick={() => setShowEditModal(false)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              background: "#fff",
-              borderRadius: "16px",
-              padding: "32px",
-              maxWidth: "480px",
-              width: "90%",
-              maxHeight: "90vh",
-              overflow: "auto",
-              boxShadow: "0 20px 60px rgba(0,0,0,0.2)",
-              animation: "slideUp 0.25s ease"
-            }}
-          >
-            <div style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              marginBottom: "24px"
-            }}>
-              <h2 style={{ 
-                margin: 0, 
-                fontSize: "20px", 
-                fontWeight: "600",
-                color: "#0f172a"
-              }}>
+        <div className="modal-overlay" onClick={() => setShowEditModal(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                marginBottom: "24px",
+              }}
+            >
+              <h2 className="modal-title" style={{ margin: 0 }}>
                 Edit Client
               </h2>
               <button
                 onClick={() => setShowEditModal(false)}
                 style={{
                   background: "transparent",
-                  fontSize: "24px",
+                  color: "var(--text-muted)",
+                  fontSize: "20px",
                   padding: "0",
-                  border: "none",
-                  cursor: "pointer",
-                  color: "#94a3b8",
-                  transition: "color 0.2s"
                 }}
-                onMouseEnter={(e) => e.target.style.color = "#0f172a"}
-                onMouseLeave={(e) => e.target.style.color = "#94a3b8"}
               >
                 ×
               </button>
             </div>
-            
             <form onSubmit={handleEdit}>
-              <div style={{ marginBottom: "16px" }}>
-                <label style={{ 
-                  display: "block", 
-                  marginBottom: "6px",
-                  fontSize: "13px",
-                  fontWeight: "500",
-                  color: "#475569"
-                }}>
-                  Name *
-                </label>
+              <div className="form-group">
+                <label className="form-label">Full Name</label>
                 <input
                   type="text"
                   value={editData.name}
-                  onChange={(e) => setEditData({ ...editData, name: e.target.value })}
+                  onChange={(e) =>
+                    setEditData({ ...editData, name: e.target.value })
+                  }
                   required
-                  style={{
-                    width: "100%",
-                    padding: "10px 14px",
-                    borderRadius: "8px",
-                    border: "1px solid #e2e8f0",
-                    fontSize: "14px",
-                    outline: "none",
-                    transition: "border-color 0.2s"
-                  }}
-                  onFocus={(e) => e.target.style.borderColor = "#0f172a"}
-                  onBlur={(e) => e.target.style.borderColor = "#e2e8f0"}
                 />
               </div>
-              
-              <div style={{ marginBottom: "16px" }}>
-                <label style={{ 
-                  display: "block", 
-                  marginBottom: "6px",
-                  fontSize: "13px",
-                  fontWeight: "500",
-                  color: "#475569"
-                }}>
-                  Email *
-                </label>
-                <input
-                  type="email"
-                  value={editData.email}
-                  onChange={(e) => setEditData({ ...editData, email: e.target.value })}
-                  required
-                  style={{
-                    width: "100%",
-                    padding: "10px 14px",
-                    borderRadius: "8px",
-                    border: "1px solid #e2e8f0",
-                    fontSize: "14px",
-                    outline: "none",
-                    transition: "border-color 0.2s"
-                  }}
-                  onFocus={(e) => e.target.style.borderColor = "#0f172a"}
-                  onBlur={(e) => e.target.style.borderColor = "#e2e8f0"}
-                />
+              <div className="form-group">
+                <label className="form-label">Status</label>
+                <select
+                  value={editData.is_active}
+                  onChange={(e) =>
+                    setEditData({
+                      ...editData,
+                      is_active: parseInt(e.target.value),
+                    })
+                  }
+                >
+                  <option value={1}>Active</option>
+                  <option value={0}>Inactive</option>
+                </select>
               </div>
-              
-              <div style={{ marginBottom: "16px" }}>
-                <label style={{ 
-                  display: "block", 
-                  marginBottom: "6px",
-                  fontSize: "13px",
-                  fontWeight: "500",
-                  color: "#475569"
-                }}>
-                  Phone
-                </label>
-                <input
-                  type="text"
-                  value={editData.phone}
-                  onChange={(e) => setEditData({ ...editData, phone: e.target.value })}
-                  style={{
-                    width: "100%",
-                    padding: "10px 14px",
-                    borderRadius: "8px",
-                    border: "1px solid #e2e8f0",
-                    fontSize: "14px",
-                    outline: "none",
-                    transition: "border-color 0.2s"
-                  }}
-                  onFocus={(e) => e.target.style.borderColor = "#0f172a"}
-                  onBlur={(e) => e.target.style.borderColor = "#e2e8f0"}
-                />
-              </div>
-              
-              <div style={{ marginBottom: "24px" }}>
-                <label style={{ 
-                  display: "block", 
-                  marginBottom: "6px",
-                  fontSize: "13px",
-                  fontWeight: "500",
-                  color: "#475569"
-                }}>
-                  Address
-                </label>
-                <input
-                  type="text"
-                  value={editData.address}
-                  onChange={(e) => setEditData({ ...editData, address: e.target.value })}
-                  style={{
-                    width: "100%",
-                    padding: "10px 14px",
-                    borderRadius: "8px",
-                    border: "1px solid #e2e8f0",
-                    fontSize: "14px",
-                    outline: "none",
-                    transition: "border-color 0.2s"
-                  }}
-                  onFocus={(e) => e.target.style.borderColor = "#0f172a"}
-                  onBlur={(e) => e.target.style.borderColor = "#e2e8f0"}
-                />
-              </div>
-
-              <div style={{ display: "flex", gap: "12px" }}>
+              <div style={{ display: "flex", gap: "12px", marginTop: "8px" }}>
                 <button
                   type="button"
                   onClick={() => setShowEditModal(false)}
-                  style={{
-                    flex: 1,
-                    padding: "12px",
-                    borderRadius: "8px",
-                    border: "1px solid #e2e8f0",
-                    background: "transparent",
-                    cursor: "pointer",
-                    fontSize: "14px",
-                    fontWeight: "500",
-                    color: "#64748b",
-                    transition: "all 0.2s"
-                  }}
-                  onMouseEnter={(e) => {
-                    e.target.style.background = "#f1f5f9";
-                  }}
-                  onMouseLeave={(e) => {
-                    e.target.style.background = "transparent";
-                  }}
+                  className="btn-secondary"
+                  style={{ flex: 1, padding: "12px" }}
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
+                  className="btn-primary"
                   disabled={submitting}
                   style={{
                     flex: 1,
                     padding: "12px",
-                    borderRadius: "8px",
-                    border: "none",
-                    background: "#0f172a",
-                    color: "#fff",
-                    cursor: "pointer",
-                    fontSize: "14px",
-                    fontWeight: "500",
                     opacity: submitting ? 0.7 : 1,
-                    transition: "all 0.2s"
-                  }}
-                  onMouseEnter={(e) => {
-                    if (!submitting) e.target.style.background = "#1e293b";
-                  }}
-                  onMouseLeave={(e) => {
-                    if (!submitting) e.target.style.background = "#0f172a";
                   }}
                 >
                   {submitting ? "Saving..." : "Save Changes"}
@@ -784,164 +590,77 @@ const Clients = () => {
         </div>
       )}
 
-      {/* ASSIGN PLAN MODAL */}
+      {/* Assign Plan Modal */}
       {showAssignModal && (
         <div
-          style={{
-            position: "fixed",
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            background: "rgba(15,23,42,0.6)",
-            backdropFilter: "blur(4px)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            zIndex: 1000,
-            animation: "fadeIn 0.2s ease"
-          }}
+          className="modal-overlay"
           onClick={() => setShowAssignModal(false)}
         >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              background: "#fff",
-              borderRadius: "16px",
-              padding: "32px",
-              maxWidth: "480px",
-              width: "90%",
-              maxHeight: "90vh",
-              overflow: "auto",
-              boxShadow: "0 20px 60px rgba(0,0,0,0.2)",
-              animation: "slideUp 0.25s ease"
-            }}
-          >
-            <div style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              marginBottom: "24px"
-            }}>
-              <h2 style={{ 
-                margin: 0, 
-                fontSize: "20px", 
-                fontWeight: "600",
-                color: "#0f172a"
-              }}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                marginBottom: "24px",
+              }}
+            >
+              <h2 className="modal-title" style={{ margin: 0 }}>
                 Assign Plan to {assignClient?.name}
               </h2>
               <button
                 onClick={() => setShowAssignModal(false)}
                 style={{
                   background: "transparent",
-                  fontSize: "24px",
+                  color: "var(--text-muted)",
+                  fontSize: "20px",
                   padding: "0",
-                  border: "none",
-                  cursor: "pointer",
-                  color: "#94a3b8",
-                  transition: "color 0.2s"
                 }}
-                onMouseEnter={(e) => e.target.style.color = "#0f172a"}
-                onMouseLeave={(e) => e.target.style.color = "#94a3b8"}
               >
                 ×
               </button>
             </div>
-
             <form onSubmit={handleAssignPlan}>
-              <div style={{ marginBottom: "16px" }}>
-                <label style={{ 
-                  display: "block", 
-                  marginBottom: "6px",
-                  fontSize: "13px",
-                  fontWeight: "500",
-                  color: "#475569"
-                }}>
-                  Membership Plan *
-                </label>
+              <div className="form-group">
+                <label className="form-label">Membership Plan</label>
                 <select
                   value={assignData.plan_id}
-                  onChange={(e) => setAssignData({ ...assignData, plan_id: e.target.value })}
+                  onChange={(e) =>
+                    setAssignData({ ...assignData, plan_id: e.target.value })
+                  }
                   required
-                  style={{
-                    width: "100%",
-                    padding: "10px 14px",
-                    borderRadius: "8px",
-                    border: "1px solid #e2e8f0",
-                    fontSize: "14px",
-                    background: "#fff",
-                    outline: "none",
-                    cursor: "pointer",
-                    transition: "border-color 0.2s"
-                  }}
-                  onFocus={(e) => e.target.style.borderColor = "#0f172a"}
-                  onBlur={(e) => e.target.style.borderColor = "#e2e8f0"}
                 >
                   <option value="">Select a plan</option>
                   {plans.map((plan) => (
                     <option key={plan.id} value={plan.id}>
-                      {plan.name} — ₹{Number(plan.price).toLocaleString("en-IN")} ({plan.duration_in_months} mo)
+                      {plan.name} — ₹
+                      {Number(plan.price).toLocaleString("en-IN")} (
+                      {plan.duration_in_months} mo)
                     </option>
                   ))}
                 </select>
               </div>
-
-              <div style={{ marginBottom: "16px" }}>
-                <label style={{ 
-                  display: "block", 
-                  marginBottom: "6px",
-                  fontSize: "13px",
-                  fontWeight: "500",
-                  color: "#475569"
-                }}>
-                  Start Date *
-                </label>
+              <div className="form-group">
+                <label className="form-label">Start Date</label>
                 <input
                   type="date"
                   value={assignData.start_date}
-                  onChange={(e) => setAssignData({ ...assignData, start_date: e.target.value })}
+                  onChange={(e) =>
+                    setAssignData({ ...assignData, start_date: e.target.value })
+                  }
                   required
-                  style={{
-                    width: "100%",
-                    padding: "10px 14px",
-                    borderRadius: "8px",
-                    border: "1px solid #e2e8f0",
-                    fontSize: "14px",
-                    outline: "none",
-                    transition: "border-color 0.2s"
-                  }}
-                  onFocus={(e) => e.target.style.borderColor = "#0f172a"}
-                  onBlur={(e) => e.target.style.borderColor = "#e2e8f0"}
                 />
               </div>
-
-              <div style={{ marginBottom: "16px" }}>
-                <label style={{ 
-                  display: "block", 
-                  marginBottom: "6px",
-                  fontSize: "13px",
-                  fontWeight: "500",
-                  color: "#475569"
-                }}>
-                  Payment Method
-                </label>
+              <div className="form-group">
+                <label className="form-label">Payment Method</label>
                 <select
                   value={assignData.payment_method}
-                  onChange={(e) => setAssignData({ ...assignData, payment_method: e.target.value })}
-                  style={{
-                    width: "100%",
-                    padding: "10px 14px",
-                    borderRadius: "8px",
-                    border: "1px solid #e2e8f0",
-                    fontSize: "14px",
-                    background: "#fff",
-                    outline: "none",
-                    cursor: "pointer",
-                    transition: "border-color 0.2s"
-                  }}
-                  onFocus={(e) => e.target.style.borderColor = "#0f172a"}
-                  onBlur={(e) => e.target.style.borderColor = "#e2e8f0"}
+                  onChange={(e) =>
+                    setAssignData({
+                      ...assignData,
+                      payment_method: e.target.value,
+                    })
+                  }
                 >
                   <option value="cash">Cash</option>
                   <option value="upi">UPI</option>
@@ -950,82 +669,37 @@ const Clients = () => {
                   <option value="other">Other</option>
                 </select>
               </div>
-
-              <div style={{ marginBottom: "24px" }}>
-                <label style={{ 
-                  display: "block", 
-                  marginBottom: "6px",
-                  fontSize: "13px",
-                  fontWeight: "500",
-                  color: "#475569"
-                }}>
-                  Reference Note (optional)
-                </label>
+              <div className="form-group">
+                <label className="form-label">Reference Note (optional)</label>
                 <input
                   type="text"
                   placeholder="e.g. UPI transaction ID"
                   value={assignData.reference_note}
-                  onChange={(e) => setAssignData({ ...assignData, reference_note: e.target.value })}
-                  style={{
-                    width: "100%",
-                    padding: "10px 14px",
-                    borderRadius: "8px",
-                    border: "1px solid #e2e8f0",
-                    fontSize: "14px",
-                    outline: "none",
-                    transition: "border-color 0.2s"
-                  }}
-                  onFocus={(e) => e.target.style.borderColor = "#0f172a"}
-                  onBlur={(e) => e.target.style.borderColor = "#e2e8f0"}
+                  onChange={(e) =>
+                    setAssignData({
+                      ...assignData,
+                      reference_note: e.target.value,
+                    })
+                  }
                 />
               </div>
-
-              <div style={{ display: "flex", gap: "12px" }}>
+              <div style={{ display: "flex", gap: "12px", marginTop: "8px" }}>
                 <button
                   type="button"
                   onClick={() => setShowAssignModal(false)}
-                  style={{
-                    flex: 1,
-                    padding: "12px",
-                    borderRadius: "8px",
-                    border: "1px solid #e2e8f0",
-                    background: "transparent",
-                    cursor: "pointer",
-                    fontSize: "14px",
-                    fontWeight: "500",
-                    color: "#64748b",
-                    transition: "all 0.2s"
-                  }}
-                  onMouseEnter={(e) => {
-                    e.target.style.background = "#f1f5f9";
-                  }}
-                  onMouseLeave={(e) => {
-                    e.target.style.background = "transparent";
-                  }}
+                  className="btn-secondary"
+                  style={{ flex: 1, padding: "12px" }}
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
+                  className="btn-primary"
                   disabled={submitting}
                   style={{
                     flex: 1,
                     padding: "12px",
-                    borderRadius: "8px",
-                    border: "none",
-                    background: "#16a34a",
-                    color: "#fff",
-                    cursor: "pointer",
-                    fontSize: "14px",
-                    fontWeight: "500",
                     opacity: submitting ? 0.7 : 1,
-                    transition: "all 0.2s"
-                  }}
-                  onMouseEnter={(e) => {
-                    if (!submitting) e.target.style.background = "#15803d";
-                  }}
-                  onMouseLeave={(e) => {
-                    if (!submitting) e.target.style.background = "#16a34a";
                   }}
                 >
                   {submitting ? "Assigning..." : "Assign Plan"}
@@ -1035,24 +709,6 @@ const Clients = () => {
           </div>
         </div>
       )}
-
-      {/* CSS Animations */}
-      <style>{`
-        @keyframes fadeIn {
-          from { opacity: 0; }
-          to { opacity: 1; }
-        }
-        @keyframes slideUp {
-          from { 
-            opacity: 0;
-            transform: translateY(20px) scale(0.98);
-          }
-          to { 
-            opacity: 1;
-            transform: translateY(0) scale(1);
-          }
-        }
-      `}</style>
     </div>
   );
 };

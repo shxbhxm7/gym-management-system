@@ -70,9 +70,7 @@ const createSubscription = async (req, res, next) => {
       [client_id, plan_id, formatDate(startDate), formatDate(endDate)],
     );
 
-    // Create payment record
-    // Create payment record
-    // Create payment record
+    // Create payment record — now with method + reference
     await pool.query(
       `INSERT INTO payments 
        (subscription_id, amount, status, payment_method, reference_note)
@@ -144,7 +142,9 @@ const getClientSubscriptions = async (req, res, next) => {
         END as days_remaining,
         p.amount,
         p.status as payment_status,
-        p.payment_date
+        p.payment_date,
+        p.payment_method,
+        p.reference_note
        FROM subscriptions s
        JOIN membership_plans mp ON s.plan_id = mp.id
        LEFT JOIN payments p ON p.subscription_id = s.id
