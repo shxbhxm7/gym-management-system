@@ -39,11 +39,13 @@ const createSubscription = async (req, res, next) => {
     const plan = plans[0];
 
     // Check if client already has an active subscription
+    // Check if client already has an active subscription
     const [activeSubscriptions] = await pool.query(
       `SELECT id FROM subscriptions 
-       WHERE client_id = ? 
-       AND status = 'active'
-       AND end_date >= CURDATE()`,
+   WHERE client_id = ? 
+   AND status = 'active'
+   AND end_date IS NOT NULL
+   AND end_date >= CURDATE()`,
       [client_id],
     );
 
