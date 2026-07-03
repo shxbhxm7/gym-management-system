@@ -10,9 +10,8 @@ const createSubscription = async (req, res, next) => {
     const { client_id, plan_id, start_date, payment_method, reference_note } =
       req.body;
 
-    // Verify client belongs to this gym
     const [clients] = await pool.query(
-      "SELECT id, name FROM clients WHERE id = ? AND gym_id = ?",
+      "SELECT id, name, is_active FROM clients WHERE id = ? AND gym_id = ?",
       [client_id, gymId],
     );
 
@@ -23,7 +22,6 @@ const createSubscription = async (req, res, next) => {
       });
     }
 
-    // Verify plan belongs to this gym and is active
     const [plans] = await pool.query(
       "SELECT id, duration_in_months, price FROM membership_plans WHERE id = ? AND gym_id = ? AND is_active = 1",
       [plan_id, gymId],
@@ -38,14 +36,12 @@ const createSubscription = async (req, res, next) => {
 
     const plan = plans[0];
 
-    // Check if client already has an active subscription
-    // Check if client already has an active subscription
     const [activeSubscriptions] = await pool.query(
       `SELECT id FROM subscriptions 
-   WHERE client_id = ? 
-   AND status = 'active'
-   AND end_date IS NOT NULL
-   AND end_date >= CURDATE()`,
+       WHERE client_id = ? 
+       AND status = 'active'
+       AND end_date IS NOT NULL
+       AND end_date >= CURDATE()`,
       [client_id],
     );
 
@@ -56,15 +52,12 @@ const createSubscription = async (req, res, next) => {
       });
     }
 
-    // Calculate end date based on plan duration
     const startDate = new Date(start_date);
     const endDate = new Date(startDate);
     endDate.setMonth(endDate.getMonth() + plan.duration_in_months);
 
-    // Format dates for MySQL
     const formatDate = (date) => date.toISOString().split("T")[0];
 
-    // Create subscription
     const [subResult] = await pool.query(
       `INSERT INTO subscriptions 
        (client_id, plan_id, start_date, end_date, status)
@@ -72,7 +65,6 @@ const createSubscription = async (req, res, next) => {
       [client_id, plan_id, formatDate(startDate), formatDate(endDate)],
     );
 
-    // Create payment record — now with method + reference
     await pool.query(
       `INSERT INTO payments 
        (subscription_id, amount, status, payment_method, reference_note)
@@ -85,6 +77,13 @@ const createSubscription = async (req, res, next) => {
       ],
     );
 
+    // Auto-activate client if they were inactive
+    if (!clients[0].is_active) {
+      await pool.query("UPDATE clients SET is_active = 1 WHERE id = ?", [
+        client_id,
+      ]);
+    }
+
     res.status(201).json({
       success: true,
       message: "Subscription created successfully.",
@@ -94,6 +93,7 @@ const createSubscription = async (req, res, next) => {
         startDate: formatDate(startDate),
         endDate: formatDate(endDate),
         amount: plan.price,
+        clientActivated: !clients[0].is_active,
       },
     });
   } catch (error) {

@@ -189,6 +189,8 @@ const Payments = () => {
                   <th>Client</th>
                   <th>Plan</th>
                   <th>Amount</th>
+                  <th>Method</th>
+                  <th>Note</th>
                   <th>Date</th>
                   <th>Status</th>
                 </tr>
@@ -231,6 +233,40 @@ const Payments = () => {
                       <td>{payment.plan_name}</td>
                       <td style={{ color: "var(--gold)", fontWeight: "600" }}>
                         ₹{Number(payment.amount).toLocaleString("en-IN")}
+                      </td>
+                      <td>
+                        <span
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "5px",
+                            background: "rgba(245,166,35,0.08)",
+                            border: "1px solid rgba(245,166,35,0.18)",
+                            borderRadius: "6px",
+                            padding: "3px 8px",
+                            fontSize: "12px",
+                            color: "var(--gold)",
+                            fontWeight: 600,
+                            textTransform: "capitalize",
+                          }}
+                        >
+                          {payment.payment_method || "cash"}
+                        </span>
+                      </td>
+                      <td
+                        style={{
+                          fontSize: "12px",
+                          color: "var(--text-muted)",
+                          maxWidth: "150px",
+                        }}
+                      >
+                        {payment.reference_note || (
+                          <span
+                            style={{ color: "var(--text-muted)", opacity: 0.4 }}
+                          >
+                            —
+                          </span>
+                        )}
                       </td>
                       <td>
                         {new Date(payment.payment_date).toLocaleDateString(
