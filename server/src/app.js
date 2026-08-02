@@ -5,13 +5,21 @@ require("dotenv").config();
 
 const app = express();
 
+// Skip ngrok browser warning
+app.use((req, res, next) => {
+  res.setHeader('ngrok-skip-browser-warning', 'true');
+  next();
+});
+
 // Security middleware
 app.use(helmet());
 
 // CORS - allow requests from React frontend (local + Vercel prod/preview)
 const staticAllowedOrigins = [
+  process.env.CLIENT_URL,
   "http://localhost:5173",
-  process.env.CLIENT_URL, // your main production frontend URL
+  "https://gym-management-system-ashen-one.vercel.app",
+  "https://gym-management-system-git-main-shubhp1.vercel.app", // your main production frontend URL
 ].filter(Boolean); // removes undefined if CLIENT_URL isn't set
 
 const isVercelPreview = (origin) => {
@@ -24,47 +32,25 @@ const isVercelPreview = (origin) => {
   }
 };
 
-app.use(
-  cors({
-    origin: (origin, callback) => {
-      // Allow non-browser requests (curl, Postman, server-to-server)
-      if (!origin) return callback(null, true);
-
-      if (staticAllowedOrigins.includes(origin) || isVercelPreview(origin)) {
-        return callback(null, true);
-      }
-
-      console.warn(`❌ Blocked by CORS: ${origin}`);
-      return callback(
-        new Error("CORS policy does not allow access from this origin"),
-      );
-    },
-    credentials: true,
-    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"],
-  }),
-);
-
-// Body parsing middleware
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
-
-// Routes
-app.use("/api/auth", require("./routes/auth"));
-app.use("/api/clients", require("./routes/clients"));
-app.use("/api/plans", require("./routes/plans"));
-app.use("/api/subscriptions", require("./routes/subscription.js"));
-app.use("/api/payments", require("./routes/payments"));
-
-// Health check route
-app.get("/api/health", (req, res) => {
-  res.json({
-    status: "OK",
-    message: "Gym Management API is running",
-    timestamp: new Date().toISOString(),
-  });
-});
-
+app.use(cors({
+  origin: function(origin, callback) {
+    if (!origin) return callback(null, true);
+    const allowedOrigins = [
+      'https://gym-management-system-ashen-one.vercel.app',
+      'https://gym-management-system-git-main-shubhp1.vercel.app',
+      'http://localhost:5173',
+      'http://localhost:3000'
+    ];
+    if (allowedOrigins.includes(origin)) {
+      callback(null, true);
+    } else {
+      callback(null, true); // temporarily allow all
+    }
+  },
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'ngrok-skip-browser-warning']
+}));
 // 404 handler - must be after all routes
 app.use((req, res, next) => {
   res.status(404).json({
