@@ -2,6 +2,7 @@ const pool = require("../config/db");
 const { readToken, verifySessionToken, clearSessionCookie, publicUser } = require("../services/sessionService");
 
 const unauthorized = (res) => {
+  if (res.locals.optionalSession) return res.json({ success: true, user: null });
   clearSessionCookie(res);
   return res.status(401).json({ success: false, message: "Authentication required. Please log in." });
 };

@@ -31,7 +31,7 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
       requests.push({ endpoint, method: req.method(), payload: req.postDataJSON() });
       const send = (status, json) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(json) });
       if (endpoint === "/api/auth/config") return send(200, { registrationOpen: true });
-      if (endpoint === "/api/auth/me") return session ? send(200, { success: true, user: session }) : send(401, {});
+      if (endpoint === "/api/auth/session") return send(200, { success: true, user: session });
       if (endpoint === "/api/auth/admin/login") {
         if (req.postDataJSON().password === "wrong") return send(401, { message: "Invalid email or password." });
         session = admin; return send(200, { success: true, user: admin });

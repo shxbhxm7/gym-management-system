@@ -20,6 +20,11 @@ router.post("/admin/login", loginLimiter, validate(email(), password()), auth.ad
 router.post("/client/login", loginLimiter, validate(email(), password(), integer("gymId")), auth.clientLogin);
 router.post("/set-password", throttle(10), validate(body("token").isHexadecimal().isLength({ min: 64, max: 64 }).withMessage("Invalid invitation token."), password(10)), auth.setPassword);
 router.post("/invite-client", verifyToken, requireRole("admin"), throttle(25), validate(name(), email()), auth.inviteClient);
+// The sign-in screen needs to distinguish a guest from a failed request.
+router.get("/session", (req, res, next) => {
+  res.locals.optionalSession = true;
+  return verifyToken(req, res, next);
+}, auth.me);
 router.get("/me", verifyToken, auth.me);
 router.post("/logout", verifyToken, auth.logout);
 module.exports = router;

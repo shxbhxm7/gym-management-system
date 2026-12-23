@@ -15,7 +15,7 @@ export const AuthProvider = ({ children }) => {
     const controller = new AbortController();
     const clear = () => { revision.current++; setUser(null); };
     window.addEventListener("gymflow:unauthorized", clear);
-    api.get("/auth/me", { signal: controller.signal })
+    api.get("/auth/session", { signal: controller.signal })
       .then(response => { if (revision.current === current && !controller.signal.aborted) setUser(response.data.user); })
       .catch(() => {})
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });

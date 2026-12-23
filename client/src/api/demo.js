@@ -132,7 +132,7 @@ export default async function demo(config) {
   const annual = payments.filter((p) =>
     p.payment_date.startsWith(String(q.year || today.slice(0, 4))),
   );
-  if (path === "/auth/me") return send({ user });
+  if (path === "/auth/session") return send({ user });
   if (path === "/subscriptions/dashboard")
     return send({
       data: {

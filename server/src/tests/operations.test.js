@@ -59,12 +59,26 @@ run("Membership operations", () => {
     if (ids.length) await pool.query("DELETE FROM gyms WHERE id IN (?)", [ids]);
     await pool.end();
   });
+  test("session and paged client list preserve membership details and gym scope", async () => {
+    const session = await a.get("/api/auth/session").expect(200);
+    expect(session.body.user.gym_id).toBe(ids[0]);
+    for (const query of ["limit=5", "search=&status=active&page=1&limit=10", "search=&status=active&page=1&limit=100"]) {
+      const { body } = await a.get("/api/clients?" + query).expect(200);
+      expect(body.pagination.total).toBe(1);
+      expect(body.data).toMatchObject([{id, period, plan_name: "Basic", subscription_status: "active"}]);
+    }
+    for (const query of ["page=2", "status=inactive", "search=NoMatch"]) {
+      expect((await a.get("/api/clients?" + query).expect(200)).body.data).toEqual([]);
+    }
+    expect((await b.get("/api/clients?search=Tess").expect(200)).body.data).toEqual([]);
+  });
   test("QR is gym-bound, check-ins require active membership and are unique", async () => {
     const { code } = (await m.get("/api/desk/pass")).body;
     await post(b, "desk/visit", { code }).expect(400);
     await post(m, "desk/visit", { code }).expect(403);
     await post(b, "desk/hold/" + period, { freeze: true }).expect(409);
     await post(a, "desk/hold/" + period, { freeze: true }).expect(204);
+    expect((await a.get("/api/clients")).body.data[0].subscription_status).toBe("frozen");
     await post(a, "desk/visit", { code }).expect(409);
     await post(a, "desk/hold/" + period, { freeze: false }).expect(204);
     await post(a, "desk/visit", { code }).expect(201);

@@ -186,3 +186,11 @@ test("admin payment listing selects the stored method and note for the signed-in
   expect(sql).toContain("p.payment_method");
   expect(params[0]).toBe(account.gym_id);
 });
+
+test("guest session lookup never grants access to protected routes", async () => {
+  for (const cookie of ["", "gymflow_session=bad"]) {
+    await request(app).get("/api/auth/session").set("Cookie", cookie)
+      .expect(200, {success: true, user: null});
+    await request(app).get("/api/clients").set("Cookie", cookie).expect(401);
+  }
+});

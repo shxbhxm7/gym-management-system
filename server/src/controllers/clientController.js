@@ -14,53 +14,60 @@ const getClients = async (req, res, next) => {
 
     const offset = (page - 1) * limit;
 
-    // Build query dynamically based on filters
-    let query = `
-      SELECT
-        c.id,
-        c.name,
-        c.email,
-        c.is_active,
-        c.created_at,cc.phone, c.password_hash IS NULL AS pending_invite, s.id AS period,
-        CASE WHEN EXISTS(SELECT 1 FROM holds WHERE subscription_id=s.id) THEN 'frozen' WHEN s.end_date < CURDATE() THEN 'expired' WHEN s.start_date > CURDATE() THEN 'upcoming' ELSE s.status END as subscription_status,
-        s.end_date as subscription_end_date,
-        mp.name as plan_name
-      FROM clients c
-      LEFT JOIN client_contacts cc ON cc.client_id=c.id LEFT JOIN subscriptions s ON s.id = (
-        SELECT s2.id FROM subscriptions s2 WHERE s2.client_id = c.id AND s2.status = 'active'
-        ORDER BY CASE
-          WHEN s2.start_date <= CURDATE() AND s2.end_date >= CURDATE() THEN 0
-          WHEN s2.start_date > CURDATE() THEN 1 ELSE 2 END,
-          s2.end_date DESC, s2.id DESC LIMIT 1)
-      LEFT JOIN membership_plans mp ON s.plan_id = mp.id
-      WHERE c.gym_id = ?
-    `;
-
+    // Page clients first. TiDB rejects correlated subqueries in JOIN conditions.
+    let source = `FROM clients c
+      LEFT JOIN client_contacts cc ON cc.client_id = c.id
+      WHERE c.gym_id = ?`;
     const params = [gymId];
-
-    // Add search filter
     if (search) {
-      query += ` AND (c.name LIKE ? OR c.email LIKE ? OR cc.phone LIKE ?)`;
-      params.push(`%${search}%`,`%${search}%`, `%${search}%`);
+      source += " AND (c.name LIKE ? OR c.email LIKE ? OR cc.phone LIKE ?)";
+      params.push(...Array(3).fill(`%${search}%`));
+    }
+    if (status !== "all") {
+      source += " AND c.is_active = ?";
+      params.push(status === "active" ? 1 : 0);
     }
 
-    // Add status filter
-    if (status === "active") {
-      query += ` AND c.is_active = 1`;
-    } else if (status === "inactive") {
-      query += ` AND c.is_active = 0`;
+    const [[{ total }]] = await pool.query("SELECT COUNT(*) AS total " + source, params);
+    const [pageRows] = await pool.query(
+      `SELECT c.id, c.name, c.email, c.is_active, c.created_at, cc.phone,
+              c.password_hash IS NULL AS pending_invite
+       ${source} ORDER BY c.created_at DESC, c.id DESC LIMIT ? OFFSET ?`,
+      [...params, Number(limit), offset],
+    );
+
+    // Rank only this page's memberships. Prefer current, then upcoming, then expired.
+    const periods = new Map();
+    if (pageRows.length) {
+      const [rows] = await pool.query(
+        `SELECT ranked.client_id, ranked.id AS period, ranked.end_date AS subscription_end_date,
+                mp.name AS plan_name,
+                CASE WHEN h.subscription_id IS NOT NULL THEN 'frozen'
+                     WHEN ranked.end_date < CURDATE() THEN 'expired'
+                     WHEN ranked.start_date > CURDATE() THEN 'upcoming'
+                     ELSE 'active' END AS subscription_status
+         FROM (
+           SELECT s.*, ROW_NUMBER() OVER (
+             PARTITION BY s.client_id ORDER BY
+               CASE WHEN CURDATE() BETWEEN s.start_date AND s.end_date THEN 0
+                    WHEN s.start_date > CURDATE() THEN 1 ELSE 2 END,
+               s.end_date DESC, s.id DESC
+           ) AS position_in_history
+           FROM subscriptions s WHERE s.client_id IN (?) AND s.status = 'active'
+         ) ranked
+         JOIN membership_plans mp ON mp.id = ranked.plan_id AND mp.gym_id = ?
+         LEFT JOIN holds h ON h.subscription_id = ranked.id
+         WHERE ranked.position_in_history = 1`,
+        [pageRows.map(row => row.id), gymId],
+      );
+      for (const { client_id, ...details } of rows) periods.set(client_id, details);
     }
-
-    // Count total for pagination
-    const countQuery = `SELECT COUNT(*) as total FROM (${query}) as counted`;
-    const [countResult] = await pool.query(countQuery, params);
-    const total = countResult[0].total;
-
-    // Add pagination
-    query += ` ORDER BY c.created_at DESC,c.id DESC LIMIT ? OFFSET ?`;
-    params.push(parseInt(limit), parseInt(offset));
-
-    const [clients] = await pool.query(query, params);
+    const clients = pageRows.map(row => ({
+      ...row,
+      ...(periods.get(row.id) || {
+        period: null, subscription_status: null, subscription_end_date: null, plan_name: null,
+      }),
+    }));
 
     res.json({
       success: true,
