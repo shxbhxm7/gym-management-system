@@ -1,40 +1,42 @@
-import React from "react";
-import { createContext, useContext, useState, useEffect } from "react";
+import { createContext, useContext, useState, useEffect, useRef } from "react";
+import api from "../api/axios";
 
 const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
-
+  const revision = useRef(0);
   useEffect(() => {
-    const storedUser = localStorage.getItem("user");
-    const storedToken = localStorage.getItem("token");
-    if (storedUser && storedToken) {
-      setUser(JSON.parse(storedUser));
-    }
-    setLoading(false);
-  }, []);
-
-  const login = (userData, token) => {
-    localStorage.setItem("token", token);
-    localStorage.setItem("user", JSON.stringify(userData));
-    setUser(userData);
-  };
-
-  const logout = () => {
+    const current = revision.current;
+    // Remove localStorage credentials used by older releases.
     localStorage.removeItem("token");
     localStorage.removeItem("user");
+    const controller = new AbortController();
+    const clear = () => { revision.current++; setUser(null); };
+    window.addEventListener("gymflow:unauthorized", clear);
+    api.get("/auth/me", { signal: controller.signal })
+      .then(response => { if (revision.current === current && !controller.signal.aborted) setUser(response.data.user); })
+      .catch(() => {})
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => {
+      controller.abort();
+      window.removeEventListener("gymflow:unauthorized", clear);
+    };
+  }, []);
+  const login = userData => { revision.current++; setUser(userData); setLoading(false); };
+  const logout = async () => {
+    try { await api.post("/auth/logout"); }
+    catch (error) { if (error.response?.status !== 401) throw error; }
+    revision.current++;
     setUser(null);
   };
-
-  const isAdmin = () => user?.role === "admin";
-  const isClient = () => user?.role === "client";
-
   return (
-    <AuthContext.Provider
-      value={{ user, loading, login, logout, isAdmin, isClient }}
-    >
+    <AuthContext.Provider value={{
+      user, loading, login, logout,
+      isAdmin: () => user?.role === "admin",
+      isClient: () => user?.role === "client",
+    }}>
       {children}
     </AuthContext.Provider>
   );

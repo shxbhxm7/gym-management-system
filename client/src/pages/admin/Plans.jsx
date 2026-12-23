@@ -115,7 +115,7 @@ const Plans = () => {
         >
           <button
             className="btn-primary"
-            onClick={() => setShowModal(true)}
+            onClick={() => import.meta.env.VITE_PUBLIC_TOUR==="true"?toast("Read-only demo"):setShowModal(true)}
             style={{ padding: "10px 20px" }}
           >
             + Add Plan
@@ -160,7 +160,7 @@ const Plans = () => {
                   key={plan.id}
                   style={{
                     background: "var(--bg-card)",
-                    border: `1px solid ${plan.is_active ? "rgba(245,166,35,0.2)" : "var(--border)"}`,
+                    border: `1px solid ${plan.is_active ? "rgba(194,252,72,0.2)" : "var(--border)"}`,
                     borderRadius: "12px",
                     overflow: "hidden",
                     position: "relative",
@@ -170,7 +170,7 @@ const Plans = () => {
                     style={{
                       height: "3px",
                       background: plan.is_active
-                        ? "linear-gradient(90deg, #F5A623, #D4890A)"
+                        ? "linear-gradient(90deg, #c2fc48, #9be635)"
                         : "#333",
                     }}
                   />
@@ -213,7 +213,7 @@ const Plans = () => {
                       style={{
                         fontSize: "28px",
                         fontWeight: "800",
-                        color: "var(--gold)",
+                        color: "var(--accent)",
                         marginBottom: "16px",
                       }}
                     >
@@ -233,9 +233,9 @@ const Plans = () => {
                         onClick={() => openEdit(plan)}
                         style={{
                           flex: 1,
-                          background: "rgba(245,166,35,0.1)",
-                          border: "1px solid rgba(245,166,35,0.2)",
-                          color: "var(--gold)",
+                          background: "rgba(194,252,72,0.1)",
+                          border: "1px solid rgba(194,252,72,0.2)",
+                          color: "var(--accent)",
                           padding: "8px",
                           fontSize: "13px",
                           borderRadius: "6px",

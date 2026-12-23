@@ -1,51 +1,30 @@
-const nodemailer = require("nodemailer");
-require("dotenv").config();
+const sender=require("./sender");
+const { Resend } = require("resend");
 
-const transporter = nodemailer.createTransport({
-  host: process.env.EMAIL_HOST,
-  port: process.env.EMAIL_PORT,
-  secure: false,
-  auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASS,
-  },
-});
+const escapeHtml = (value) => String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
 
-const verifyEmailConnection = async () => {
-  try {
-    await transporter.verify();
-    console.log("✅ Email service connected successfully");
-  } catch (error) {
-    console.error("❌ Email service connection failed:", error.message);
-  }
-};
-
-const sendInviteEmail = async (toEmail, clientName, token) => {
-  const inviteUrl = `${process.env.CLIENT_URL}/set-password?token=${token}`;
-
-  const mailOptions = {
-    from: `"GymFlow" <${process.env.EMAIL_USER}>`,
+async function sendInviteEmail(toEmail, clientName, token, gymId) {
+  const from = sender();
+  const resend = new Resend(process.env.RESEND_API_KEY);
+  const url = new URL("/set-password", process.env.CLIENT_URL);
+  // A URL fragment keeps the invitation secret out of HTTP access logs and referrers.
+  url.hash = new URLSearchParams({ token }).toString();
+  const { error } = await resend.emails.send({
+    from,
     to: toEmail,
-    subject: "Welcome to GymFlow — Set Your Password",
-    html: `
-      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-        <h2 style="color: #F5A623;">Welcome to GymFlow, ${clientName}!</h2>
-        <p>Your gym admin has added you. Click below to set your password:</p>
-        <div style="text-align: center; margin: 30px 0;">
-          <a href="${inviteUrl}" 
-             style="background-color: #F5A623; color: #000; padding: 14px 28px; 
-                    text-decoration: none; border-radius: 6px; font-size: 16px; font-weight: bold;">
-            Set My Password
-          </a>
-        </div>
-        <p style="color: #666; font-size: 14px;">This link expires in 24 hours.</p>
-        <p style="color: #666; font-size: 14px;">Or copy: <a href="${inviteUrl}">${inviteUrl}</a></p>
-      </div>
-    `,
-  };
+    subject: "Welcome to GymFlow — Set your password",
+    html: `<h2>Welcome to GymFlow, ${escapeHtml(clientName)}!</h2>
+      <p>Your Gym ID is <strong>${gymId}</strong>. Use it when signing in.</p>
+      <p><a href="${escapeHtml(url.toString())}">Set your password</a> within 24 hours.</p>`,
+  });
+  if (error) throw new Error("Email provider rejected invitation");
+}
+module.exports = { sendInviteEmail };
 
-  await transporter.sendMail(mailOptions);
-  console.log(`✅ Invite email sent to ${toEmail}`);
+module.exports.sendText = async function(to, subject, text, key) {
+  const from = sender();
+  const {error} = await new Resend(process.env.RESEND_API_KEY).emails.send({
+    from, to, subject, text
+  }, key ? {idempotencyKey:key} : {});
+  if (error) throw new Error("Mail rejected");
 };
-
-module.exports = { verifyEmailConnection, sendInviteEmail };

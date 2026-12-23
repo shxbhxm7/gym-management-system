@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: gymflow-shubham
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: deploy/render
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    autoDeployTrigger: "off"
+    healthCheckPath: /api/health
+    envVars:
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 1h
+      - key: TRUST_PROXY
+        value: "1"
+      - key: ALLOW_GYM_REGISTRATION
+        value: "true"
+      - key: MANUAL_INVITES
+        value: "true"
+      - key: DATABASE_URL
+        sync: false
+      - key: INIT_SCHEMA
+        value: "true"

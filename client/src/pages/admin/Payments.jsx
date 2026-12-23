@@ -1,11 +1,16 @@
+import ActionDialog from "../../components/common/ActionDialog";
 import React, { useState, useEffect } from "react";
 import Sidebar from "../../components/common/Sidebar";
+import {Export,Receipt} from "../../components/common/Tools";
+import {methods} from "../Desk";
 import Header from "../../components/common/Header";
 import StatCard from "../../components/common/StatCard";
 import api from "../../api/axios";
 import toast from "react-hot-toast";
 
 const Payments = () => {
+  const [selected, setSelected] = useState(null);
+  const [filters,update]=useState({search:new URLSearchParams(import.meta.env.VITE_PUBLIC_TOUR==="true"?location.hash.split("?")[1]:location.search).get("q")||"",method:"",from:"",to:""});
   const [payments, setPayments] = useState([]);
   const [revenue, setRevenue] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -15,28 +20,38 @@ const Payments = () => {
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState({});
 
-  const fetchPayments = async () => {
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
     setLoading(true);
-    try {
-      const [paymentsRes, revenueRes] = await Promise.all([
-        api.get(
-          `/payments?status=${status}&month=${month}&year=${year}&page=${page}&limit=10`,
-        ),
-        api.get(`/payments/revenue?year=${year}`),
-      ]);
-      setPayments(paymentsRes.data.data);
-      setPagination(paymentsRes.data.pagination);
-      setRevenue(revenueRes.data.data);
-    } catch (error) {
-      toast.error("Failed to load payments");
-    } finally {
-      setLoading(false);
-    }
-  };
+    api.get("/payments", { params: { ...filters,status, month, year: filters.from||filters.to||filters.search&&new URLSearchParams(import.meta.env.VITE_PUBLIC_TOUR==="true"?location.hash.split("?")[1]:location.search).has("q")?undefined:year, page, limit: 10 }, signal })
+      .then(({ data }) => {
+        if (signal.aborted) return;
+        setPayments(data.data);
+        setPagination(data.pagination);
+      })
+      .catch(() => {
+        if (signal.aborted) return;
+        setPayments([]);
+        setPagination({});
+        toast.error("Failed to load payments");
+      })
+      .finally(() => { if (!signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [filters,status, month, year, page]);
 
   useEffect(() => {
-    fetchPayments();
-  }, [status, month, year, page]);
+    const controller = new AbortController();
+    const { signal } = controller;
+    api.get("/payments/revenue", { params: { year }, signal })
+      .then(({ data }) => {
+        if (!signal.aborted) setRevenue({ year, report: data.data });
+      })
+      .catch(() => {
+        if (!signal.aborted) setRevenue({ year, report: null });
+      });
+    return () => controller.abort();
+  }, [year]);
 
   const months = [
     "",
@@ -61,11 +76,12 @@ const Payments = () => {
     return <span className="badge badge-expiring">Pending</span>;
   };
 
-  const totalRevenue = revenue?.totalRevenue || 0;
+  const report = revenue?.year === year ? revenue.report : undefined;
+  const totalRevenue = report?.totalRevenue || 0;
   const totalTransactions =
-    revenue?.monthlyBreakdown?.reduce((a, b) => a + b.transaction_count, 0) ||
+    report?.monthlyBreakdown?.reduce((a, b) => a + Number(b.transaction_count), 0) ||
     0;
-  const bestMonth = revenue?.monthlyBreakdown?.reduce(
+  const bestMonth = report?.monthlyBreakdown?.reduce(
     (a, b) => (Number(a.total_revenue) > Number(b.total_revenue) ? a : b),
     {},
   );
@@ -77,18 +93,22 @@ const Payments = () => {
         <Header title="Payments & Revenue" />
 
         {/* Revenue Stats */}
-        <div className="stats-grid" style={{ marginBottom: "24px" }}>
+        {!report ? (
+          <p className="panel" role="status" style={{ marginBottom: 24 }}>
+            {report === null ? "Revenue unavailable" : "Loading revenue…"}
+          </p>
+        ) : <div className="stats-grid" style={{ marginBottom: "24px" }}>
           <StatCard
             label="Annual Revenue"
             value={`₹${Number(totalRevenue).toLocaleString("en-IN")}`}
             sub={`Year ${year}`}
-            subColor="var(--gold)"
+            subColor="var(--accent)"
             icon="ti-chart-bar"
           />
           <StatCard
-            label="Total Transactions"
+            label="Paid transactions"
             value={totalTransactions}
-            sub="This year"
+            sub={String(year)}
             icon="ti-receipt"
           />
           <StatCard
@@ -99,20 +119,24 @@ const Payments = () => {
                 ? `₹${Number(bestMonth.total_revenue).toLocaleString("en-IN")}`
                 : ""
             }
-            subColor="var(--gold)"
+            subColor="var(--accent)"
             icon="ti-trophy"
           />
           <StatCard
             label="Avg Monthly"
-            value={`₹${revenue?.monthlyBreakdown?.length ? Math.round(totalRevenue / revenue.monthlyBreakdown.length).toLocaleString("en-IN") : 0}`}
-            sub="Per month"
+            value={`₹${report?.monthlyBreakdown?.length ? Math.round(totalRevenue / report.monthlyBreakdown.length).toLocaleString("en-IN") : 0}`}
+            sub="Months with payments"
             icon="ti-calculator"
           />
-        </div>
+        </div>}
 
         {/* Filters */}
-        <div style={{ display: "flex", gap: "12px", marginBottom: "20px" }}>
-          <select
+        <div className="filters">
+          <input aria-label="Search payments" placeholder="Name, email or receipt ID" maxLength={150} value={filters.search} onChange={e=>{update({...filters,search:e.target.value});setPage(1);}}/>
+          <select aria-label="Method" value={filters.method} onChange={e=>{update({...filters,method:e.target.value});setPage(1);}}><option value="">All methods</option>{methods.map(m=><option key={m} value={m}>{m.replace("_"," ")}</option>)}</select>
+          {["from","to"].map(key=><label key={key}>{key} <input type="date" value={filters[key]} onChange={e=>{update({...filters,[key]:e.target.value});setMonth("");setPage(1);}}/></label>)}
+          <Export path="/payments" params={{...filters,status,month,year:filters.from||filters.to||filters.search&&new URLSearchParams(import.meta.env.VITE_PUBLIC_TOUR==="true"?location.hash.split("?")[1]:location.search).has("q")?undefined:year}} columns={["id","client_name","client_email","plan_name","amount","payment_date","payment_method","reference_note","status"]}/>
+          <select aria-label="Payment status"
             value={status}
             onChange={(e) => {
               setStatus(e.target.value);
@@ -125,7 +149,7 @@ const Payments = () => {
             <option value="failed">Failed</option>
             <option value="pending">Pending</option>
           </select>
-          <select
+          <select aria-label="Payment month" disabled={!!(filters.from||filters.to)}
             value={month}
             onChange={(e) => {
               setMonth(e.target.value);
@@ -140,7 +164,7 @@ const Payments = () => {
               </option>
             ))}
           </select>
-          <select
+          <select aria-label="Payment year"
             value={year}
             onChange={(e) => {
               setYear(e.target.value);
@@ -148,7 +172,7 @@ const Payments = () => {
             }}
             style={{ width: "120px" }}
           >
-            {[2024, 2025, 2026, 2027].map((y) => (
+            {Array.from({length: Math.max(1, new Date().getFullYear()-2022)}, (_,i) => new Date().getFullYear()+1-i).map((y) => (
               <option key={y} value={y}>
                 {y}
               </option>
@@ -166,7 +190,7 @@ const Payments = () => {
                 color: "var(--text-primary)",
               }}
             >
-              {pagination.total || 0} Transactions
+              {pagination.total || 0} {pagination.total === 1 ? "Transaction" : "Transactions"}
             </span>
           </div>
           {loading ? (
@@ -189,6 +213,8 @@ const Payments = () => {
                   <th>Client</th>
                   <th>Plan</th>
                   <th>Amount</th>
+                  <th>Method</th>
+                  <th>Note</th>
                   <th>Date</th>
                   <th>Status</th>
                 </tr>
@@ -197,7 +223,7 @@ const Payments = () => {
                 {payments.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={5}
+                      colSpan={7}
                       style={{
                         textAlign: "center",
                         color: "var(--text-muted)",
@@ -210,7 +236,7 @@ const Payments = () => {
                 ) : (
                   payments.map((payment) => (
                     <tr key={payment.id}>
-                      <td>
+                      <td data-label="Client">
                         <div
                           style={{
                             fontWeight: "500",
@@ -228,16 +254,41 @@ const Payments = () => {
                           {payment.client_email}
                         </div>
                       </td>
-                      <td>{payment.plan_name}</td>
-                      <td style={{ color: "var(--gold)", fontWeight: "600" }}>
+                      <td data-label="Plan">{payment.plan_name}</td>
+                      <td data-label="Amount" style={{ color: "var(--accent)", fontWeight: "600" }}>
                         ₹{Number(payment.amount).toLocaleString("en-IN")}
                       </td>
-                      <td>
+                      <td data-label="Method">
+                        <span
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "5px",
+                            background: "rgba(194,252,72,0.08)",
+                            border: "1px solid rgba(194,252,72,0.18)",
+                            borderRadius: "6px",
+                            padding: "3px 8px",
+                            fontSize: "12px",
+                            color: "var(--accent)",
+                            fontWeight: 600,
+                            textTransform: "capitalize",
+                          }}
+                        >
+                          {payment.payment_method?.replaceAll("_", " ") || "Unknown"}
+                        </span>
+                      </td>
+                      <td data-label="Note">
+                        <button type="button" className="table-action" onClick={() => setSelected(payment)}
+                          aria-label={`View note for ${payment.client_name}, payment ${payment.id}`}>
+                          <i className="ti ti-eye" aria-hidden="true" /> View
+                        </button>
+                      </td>
+                      <td data-label="Date">
                         {new Date(payment.payment_date).toLocaleDateString(
                           "en-IN",
                         )}
                       </td>
-                      <td>{getStatusBadge(payment.status)}</td>
+                      <td data-label="Status">{getStatusBadge(payment.status)}<Receipt payment={payment}/></td>
                     </tr>
                   ))
                 )}
@@ -245,6 +296,13 @@ const Payments = () => {
             </table>
           )}
         </div>
+
+        {selected && (
+          <ActionDialog title="Payment note" onDismiss={() => setSelected(null)}>
+            <p>{selected.client_name} · {selected.plan_name} · ₹{Number(selected.amount).toLocaleString("en-IN")}</p>
+            <p className="payment-note">{selected.reference_note?.trim() || "No note was saved for this payment."}</p>
+          </ActionDialog>
+        )}
 
         {/* Pagination */}
         {pagination.totalPages > 1 && (

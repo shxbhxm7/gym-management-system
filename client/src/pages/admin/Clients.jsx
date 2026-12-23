@@ -1,16 +1,24 @@
-import React, { useState, useEffect } from "react";
+import {ActivationLink,Profile,Export} from "../../components/common/Tools";
+import ActionDialog from "../../components/common/ActionDialog";
+import MemberStatusBadge from "../../components/common/MemberStatusBadge";
+import { getInitials } from "../../utils/formatters";
+import React, { useState, useEffect, useRef } from "react";
 import Sidebar from "../../components/common/Sidebar";
 import Header from "../../components/common/Header";
 import api from "../../api/axios";
 import toast from "react-hot-toast";
 
 const Clients = () => {
+  const requestSequence = useRef(0);
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("all");
+  const [search, setSearch] = useState(new URLSearchParams(import.meta.env.VITE_PUBLIC_TOUR==="true"?location.hash.split("?")[1]:location.search).get("q")||"");
+  const [status, setStatus] = useState(new URLSearchParams(import.meta.env.VITE_PUBLIC_TOUR==="true"?location.hash.split("?")[1]:location.search).has("q")?"all":"active");
+  const [removing, setRemoving] = useState(null);
+  const [deleting, setDeleting] = useState(false);
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState({});
+  const [activation,setActivation]=useState(null);
   const [showModal, setShowModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [selectedClient, setSelectedClient] = useState(null);
@@ -24,23 +32,23 @@ const Clients = () => {
   const [plans, setPlans] = useState([]);
   const [assignData, setAssignData] = useState({
     plan_id: "",
-    start_date: new Date().toISOString().split("T")[0],
+    start_date: new Date().toLocaleDateString("sv-SE",{timeZone:"Asia/Kolkata"}),
     payment_method: "cash",
     reference_note: "",
   });
 
   const fetchClients = async () => {
+    const sequence = ++requestSequence.current;
     setLoading(true);
     try {
-      const res = await api.get(
-        `/clients?search=${search}&status=${status}&page=${page}&limit=10`,
-      );
+      const res = await api.get("/clients", { params: { search, status, page, limit: 10 } });
+      if (sequence !== requestSequence.current) return;
       setClients(res.data.data);
       setPagination(res.data.pagination);
     } catch (error) {
-      toast.error("Failed to load clients");
+      if (sequence === requestSequence.current) toast.error("Failed to load clients");
     } finally {
-      setLoading(false);
+      if (sequence === requestSequence.current) setLoading(false);
     }
   };
 
@@ -54,7 +62,8 @@ const Clients = () => {
   };
 
   useEffect(() => {
-    fetchClients();
+    const timer = setTimeout(fetchClients, search ? 250 : 0);
+    return () => { clearTimeout(timer); requestSequence.current++; };
   }, [search, status, page]);
 
   useEffect(() => {
@@ -65,8 +74,10 @@ const Clients = () => {
     e.preventDefault();
     setSubmitting(true);
     try {
-      await api.post("/auth/invite-client", formData);
-      toast.success(`Invite sent to ${formData.email}`);
+      const response = await api.post("/auth/invite-client", formData);
+      if (response.data.activationLink) setActivation(response.data.activationLink);
+      else if (response.data.emailSent) toast.success(response.data.message);
+      else toast.error(response.data.message);
       setShowModal(false);
       setFormData({ name: "", email: "" });
       fetchClients();
@@ -92,19 +103,19 @@ const Clients = () => {
     }
   };
 
-  const handleDeactivate = async (client) => {
-    if (
-      !window.confirm(
-        `Deactivate ${client.name}? Their active plan will be cancelled.`,
-      )
-    )
-      return;
+  const handleDelete = async () => {
+    if (!removing || deleting) return;
+    setDeleting(true);
     try {
-      await api.delete(`/clients/${client.id}`);
-      toast.success("Client deactivated");
-      fetchClients();
+      await api.delete(`/clients/${removing.id}`);
+      toast.success("Client moved to Inactive");
+      setRemoving(null);
+      if (page > 1 && clients.length === 1 && status === "active") setPage(page - 1);
+      else await fetchClients();
     } catch (error) {
-      toast.error("Failed to deactivate client");
+      toast.error(error.response?.data?.message || "Could not delete client");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -123,14 +134,14 @@ const Clients = () => {
         client_id: assignClient.id,
         plan_id: assignData.plan_id,
         start_date: assignData.start_date,
-        payment_method: assignData.payment_method,
+        payment_status:assignData.payment_status||"paid",payment_method: assignData.payment_method,
         reference_note: assignData.reference_note,
       });
       toast.success("Plan assigned successfully");
       setShowAssignModal(false);
       setAssignData({
         plan_id: "",
-        start_date: new Date().toISOString().split("T")[0],
+        start_date: new Date().toLocaleDateString("sv-SE",{timeZone:"Asia/Kolkata"}),
         payment_method: "cash",
         reference_note: "",
       });
@@ -146,43 +157,17 @@ const Clients = () => {
     setAssignClient(client);
     setAssignData({
       plan_id: "",
-      start_date: new Date().toISOString().split("T")[0],
+      start_date: new Date().toLocaleDateString("sv-SE",{timeZone:"Asia/Kolkata"}),
       payment_method: "cash",
       reference_note: "",
     });
     setShowAssignModal(true);
   };
 
-  const getInitials = (name) => {
-    if (!name) return "?";
-    return name
-      .split(" ")
-      .map((n) => n[0])
-      .join("")
-      .toUpperCase()
-      .slice(0, 2);
-  };
 
-  const getStatusBadge = (client) => {
-    if (!client.is_active)
-      return <span className="badge badge-neutral">Inactive</span>;
-    if (!client.subscription_status)
-      return <span className="badge badge-neutral">No plan</span>;
-    const daysLeft = client.subscription_end_date
-      ? Math.ceil(
-          (new Date(client.subscription_end_date) - new Date()) /
-            (1000 * 60 * 60 * 24),
-        )
-      : 0;
-    if (daysLeft < 0)
-      return <span className="badge badge-expired">Expired</span>;
-    if (daysLeft <= 7)
-      return <span className="badge badge-expiring">{daysLeft}d left</span>;
-    return <span className="badge badge-active">Active</span>;
-  };
 
   const activeCount = clients.filter(
-    (c) => c.is_active && c.subscription_status,
+    (c) => c.is_active && c.subscription_status === "active",
   ).length;
   const inactiveCount = clients.filter((c) => !c.is_active).length;
 
@@ -197,7 +182,7 @@ const Clients = () => {
               Manage member accounts, plans, and payments
             </div>
           </div>
-          <button className="btn-primary" onClick={() => setShowModal(true)}>
+          <button className="btn-primary" onClick={() => import.meta.env.VITE_PUBLIC_TOUR==="true"?toast("Read-only demo"):setShowModal(true)}>
             <i className="ti ti-plus" style={{ marginRight: 6 }} />
             Add client
           </button>
@@ -206,11 +191,11 @@ const Clients = () => {
         {/* Summary strip */}
         <div className="stat-strip">
           <div className="stat-chip">
-            <div className="stat-chip-label">Total clients</div>
+            <div className="stat-chip-label">Matching clients</div>
             <div className="stat-chip-value">{pagination.total || 0}</div>
           </div>
           <div className="stat-chip">
-            <div className="stat-chip-label">Active on this page</div>
+            <div className="stat-chip-label">Active plans on this page</div>
             <div className="stat-chip-value success">{activeCount}</div>
           </div>
           <div className="stat-chip">
@@ -219,13 +204,13 @@ const Clients = () => {
           </div>
         </div>
 
-        {/* Toolbar */}
+        <Export path="/clients" params={{search,status}} columns={["id","name","email","phone","plan_name","subscription_status","subscription_end_date"]}/>
         <div className="toolbar">
           <div className="search-wrap">
             <i className="ti ti-search" />
             <input
               type="text"
-              placeholder="Search by name or email..."
+              placeholder="Name, email or phone"
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
@@ -241,7 +226,7 @@ const Clients = () => {
             }}
             style={{ width: "170px" }}
           >
-            <option value="all">All status</option>
+            <option value="all">All clients</option>
             <option value="active">Active</option>
             <option value="inactive">Inactive</option>
           </select>
@@ -292,7 +277,7 @@ const Clients = () => {
               <tbody>
                 {clients.map((client) => (
                   <tr key={client.id}>
-                    <td>
+                    <td data-label="Client">
                       <div style={{ display: "flex", alignItems: "center" }}>
                         <div
                           className={`avatar ${!client.is_active ? "faded" : ""}`}
@@ -305,21 +290,21 @@ const Clients = () => {
                         </div>
                       </div>
                     </td>
-                    <td>
+                    <td data-label="Plan">
                       {client.plan_name || (
                         <span style={{ color: "var(--text-muted)" }}>—</span>
                       )}
                     </td>
-                    <td>{getStatusBadge(client)}</td>
-                    <td>
+                    <td data-label="Status"><MemberStatusBadge client={client} /></td>
+                    <td data-label="Joined">
                       {new Date(client.created_at).toLocaleDateString("en-IN", {
                         day: "numeric",
                         month: "short",
                         year: "numeric",
                       })}
                     </td>
-                    <td>
-                      <div className="row-actions">
+                    <td data-label="Actions">
+                      <div className="row-actions"><Profile client={client} refresh={fetchClients}/>
                         <button
                           className="icon-btn success"
                           title="Assign plan"
@@ -329,20 +314,17 @@ const Clients = () => {
                         </button>
                         <button
                           className="icon-btn gold"
-                          title="Edit client"
+                          title={client.is_active?"Edit client":"Reactivate or edit client"}
                           onClick={() => openEdit(client)}
                         >
                           <i className="ti ti-pencil" />
                         </button>
-                        {client.is_active && (
-                          <button
-                            className="icon-btn danger"
-                            title="Deactivate client"
-                            onClick={() => handleDeactivate(client)}
-                          >
-                            <i className="ti ti-user-off" />
-                          </button>
-                        )}
+                        <button type="button" className="table-action remove"
+                          disabled={!client.is_active}
+                          title={client.is_active ? "Move to Inactive" : "Already inactive"}
+                          onClick={() => setRemoving(client)}>
+                          <i className="ti ti-user-off" aria-hidden="true" /> Deactivate
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -351,6 +333,14 @@ const Clients = () => {
             </table>
           )}
         </div>
+
+        {removing && (
+          <ActionDialog title={`Deactivate ${removing.name}?`} busy={deleting}
+            onDismiss={() => setRemoving(null)} onConfirm={handleDelete}>
+            <p>This moves the client to Inactive, ends their sessions and cancels their active plans. Payment history stays available.</p>
+            <p>You can reactivate the account from Inactive → Edit. Cancelled plans will need to be reassigned.</p>
+          </ActionDialog>
+        )}
 
         {/* Pagination */}
         {pagination.totalPages > 1 && (
@@ -396,6 +386,7 @@ const Clients = () => {
         )}
       </div>
 
+      {activation&&<ActivationLink url={activation} close={()=>setActivation(null)}/>}
       {/* Add Client Modal */}
       {showModal && (
         <div className="modal-overlay" onClick={() => setShowModal(false)}>
@@ -404,7 +395,7 @@ const Clients = () => {
               <div>
                 <div className="modal-title">Add new client</div>
                 <div className="modal-subtitle">
-                  We'll email them a link to set their password.
+                  Create a private invitation to set their password.
                 </div>
               </div>
               <button
@@ -452,7 +443,7 @@ const Clients = () => {
                   className="btn-primary"
                   disabled={submitting}
                 >
-                  {submitting ? "Sending..." : "Send invite"}
+                  {submitting ? "Creating..." : "Create invitation"}
                 </button>
               </div>
             </form>
@@ -600,6 +591,8 @@ const Clients = () => {
                 </div>
               </div>
               <div className="form-group">
+                <label className="form-label">Payment status</label>
+                <select value={assignData.payment_status||"paid"} onChange={e=>setAssignData({...assignData,payment_status:e.target.value})}><option value="paid">Paid</option><option value="pending">Pending · allow access</option></select>
                 <label className="form-label">Reference note (optional)</label>
                 <input
                   type="text"

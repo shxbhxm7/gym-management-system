@@ -1,5 +1,7 @@
+import { getInitials } from "../../utils/formatters";
 import React, { useState, useEffect } from "react";
 import Sidebar from "../../components/common/Sidebar";
+import Pass from "./Pass";
 import Header from "../../components/common/Header";
 import { useAuth } from "../../context/AuthContext";
 import api from "../../api/axios";
@@ -61,14 +63,14 @@ const ClientDashboard = () => {
     <div className="app-layout">
       <Sidebar />
       <div className="main-content">
-        <Header title="My Membership" />
+        <Header title="My Membership" /><Pass/>
 
         {/* Welcome Banner */}
         <div
           style={{
             background:
-              "linear-gradient(135deg, rgba(245,166,35,0.1), rgba(212,137,10,0.05))",
-            border: "1px solid rgba(245,166,35,0.2)",
+              "linear-gradient(135deg, rgba(194,252,72,0.1), rgba(194,252,72,0.05))",
+            border: "1px solid rgba(194,252,72,0.2)",
             borderRadius: "12px",
             padding: "20px 24px",
             marginBottom: "24px",
@@ -87,12 +89,7 @@ const ClientDashboard = () => {
               flexShrink: 0,
             }}
           >
-            {user?.name
-              ?.split(" ")
-              .map((n) => n[0])
-              .join("")
-              .toUpperCase()
-              .slice(0, 2)}
+            {getInitials(user?.name)}
           </div>
           <div>
             <div
@@ -121,7 +118,7 @@ const ClientDashboard = () => {
           <div
             style={{
               background: "var(--bg-card)",
-              border: "1px solid rgba(245,166,35,0.25)",
+              border: "1px solid rgba(194,252,72,0.25)",
               borderRadius: "16px",
               overflow: "hidden",
               marginBottom: "24px",
@@ -130,7 +127,7 @@ const ClientDashboard = () => {
             <div
               style={{
                 height: "4px",
-                background: "linear-gradient(90deg, #F5A623, #D4890A)",
+                background: "linear-gradient(90deg, #c2fc48, #9be635)",
               }}
             />
             <div style={{ padding: "24px" }}>
@@ -175,7 +172,7 @@ const ClientDashboard = () => {
               {/* Days Remaining */}
               <div
                 style={{
-                  background: "rgba(245,166,35,0.08)",
+                  background: "rgba(194,252,72,0.08)",
                   borderRadius: "12px",
                   padding: "16px 20px",
                   marginBottom: "20px",
@@ -186,7 +183,7 @@ const ClientDashboard = () => {
                   style={{
                     fontSize: "48px",
                     fontWeight: "900",
-                    color: "var(--gold)",
+                    color: "var(--accent)",
                     lineHeight: 1,
                   }}
                 >
@@ -241,7 +238,7 @@ const ClientDashboard = () => {
                     style={{
                       height: "100%",
                       width: `${getProgressPercent(activeSubscription)}%`,
-                      background: "linear-gradient(90deg, #F5A623, #D4890A)",
+                      background: "linear-gradient(90deg, #c2fc48, #9be635)",
                       borderRadius: "3px",
                       transition: "width 0.3s",
                     }}
@@ -314,7 +311,7 @@ const ClientDashboard = () => {
                     style={{
                       fontSize: "15px",
                       fontWeight: "600",
-                      color: "var(--gold)",
+                      color: "var(--accent)",
                     }}
                   >
                     ₹{Number(activeSubscription.price).toLocaleString("en-IN")}
@@ -378,7 +375,7 @@ const ClientDashboard = () => {
               <tbody>
                 {subscriptions.map((sub) => (
                   <tr key={sub.id}>
-                    <td
+                    <td data-label="Plan"
                       style={{
                         color: "var(--text-primary)",
                         fontWeight: "500",
@@ -386,16 +383,16 @@ const ClientDashboard = () => {
                     >
                       {sub.plan_name}
                     </td>
-                    <td>
+                    <td data-label="Start Date">
                       {new Date(sub.start_date).toLocaleDateString("en-IN")}
                     </td>
-                    <td>
+                    <td data-label="End Date">
                       {new Date(sub.end_date).toLocaleDateString("en-IN")}
                     </td>
-                    <td style={{ color: "var(--gold)", fontWeight: "600" }}>
+                    <td data-label="Amount" style={{ color: "var(--accent)", fontWeight: "600" }}>
                       ₹{Number(sub.price).toLocaleString("en-IN")}
                     </td>
-                    <td>
+                    <td data-label="Status">
                       <span
                         className="badge"
                         style={{

@@ -21,9 +21,9 @@ const ProtectedRoute = ({ children, requiredRole }) => {
     );
   }
 
-  if (!user) return <Navigate to="/admin/login" replace />;
+  if (!user) return <Navigate to={requiredRole === "client" ? "/client/login" : "/admin/login"} replace />;
   if (requiredRole && user.role !== requiredRole)
-    return <Navigate to="/admin/login" replace />;
+    return <Navigate to={user.role === "client" ? "/client/dashboard" : "/admin/dashboard"} replace />;
 
   return children;
 };

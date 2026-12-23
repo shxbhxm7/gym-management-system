@@ -1,33 +1,25 @@
 const express = require("express");
-const rateLimit = require("express-rate-limit");
-const router = express.Router();
-const {
-  registerGym,
-  adminLogin,
-  clientLogin,
-  inviteClient,
-  setPassword,
-} = require("../controllers/authController");
+const { rateLimit } = require("express-rate-limit");
+const auth = require("../controllers/authController");
 const { verifyToken, requireRole } = require("../middleware/auth");
+const { body, validate, name, email, password, integer } = require("../middleware/validation");
+const router = express.Router();
 
-const loginLimiter = rateLimit({
+const throttle = (max) => rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 5,
-  message: {
-    success: false,
-    message: "Too many login attempts. Please try again in 15 minutes.",
-  },
-  standardHeaders: true,
+  limit: process.env.NODE_ENV === "test" ? 1000 : max,
+  standardHeaders: "draft-8",
   legacyHeaders: false,
+  message: { success: false, message: "Too many requests. Please try again later." },
 });
-
-// Public routes (no auth needed)
-router.post("/register-gym", registerGym);
-router.post("/admin/login", loginLimiter, adminLogin);
-router.post("/client/login", clientLogin);
-router.post("/set-password", setPassword);
-
-// Protected routes (auth required)
-router.post("/invite-client", verifyToken, requireRole("admin"), inviteClient);
-
+const loginLimiter = throttle(10);
+const registrationOpen = () => process.env.NODE_ENV !== "production" || process.env.ALLOW_GYM_REGISTRATION === "true";
+router.get("/config", (req, res) => res.json({ registrationOpen: registrationOpen(), recoveryAvailable: !!(process.env.RESEND_API_KEY && process.env.EMAIL_FROM) }));
+router.post("/register-gym", (req, res, next) => registrationOpen() ? next() : res.status(403).json({ success: false, message: "Gym registration is closed." }), throttle(5), validate(name("gymName"), name("adminName"), email("adminEmail"), password(10)), auth.registerGym);
+router.post("/admin/login", loginLimiter, validate(email(), password()), auth.adminLogin);
+router.post("/client/login", loginLimiter, validate(email(), password(), integer("gymId")), auth.clientLogin);
+router.post("/set-password", throttle(10), validate(body("token").isHexadecimal().isLength({ min: 64, max: 64 }).withMessage("Invalid invitation token."), password(10)), auth.setPassword);
+router.post("/invite-client", verifyToken, requireRole("admin"), throttle(25), validate(name(), email()), auth.inviteClient);
+router.get("/me", verifyToken, auth.me);
+router.post("/logout", verifyToken, auth.logout);
 module.exports = router;

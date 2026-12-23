@@ -2,9 +2,9 @@ name: GymFlow CI
 
 on:
   push:
-    branches: [dev, main]
+    branches: [dev, main, "feature/**"]
   pull_request:
-    branches: [main]
+    branches: [main, dev]
 
 jobs:
   test-backend:
@@ -15,7 +15,7 @@ jobs:
       mysql:
         image: mysql:8.0
         env:
-          MYSQL_ROOT_PASSWORD: NewPassword123
+          MYSQL_ROOT_PASSWORD: ci-disposable-mysql-password
           MYSQL_DATABASE: mydb
         ports:
           - 3306:3306
@@ -32,31 +32,31 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "18"
+          node-version: "22"
           cache: "npm"
           cache-dependency-path: server/package-lock.json
 
       - name: Install server dependencies
-        run: cd server && npm install
+        run: cd server && npm ci
 
       - name: Load database schema
-        run: mysql -h 127.0.0.1 -u root -pNewPassword123 mydb < server/db/schema.sql
+        run: mysql -h 127.0.0.1 -u root -pci-disposable-mysql-password mydb < server/db/schema.sql
 
       - name: Run backend tests
-        run: cd server && npm test
+        run: cd server && npm test -- --runInBand
         env:
           PORT: 5000
-          DB_HOST: localhost
+          DB_HOST: 127.0.0.1
           DB_USER: root
-          DB_PASSWORD: NewPassword123
+          DB_PASSWORD: ci-disposable-mysql-password
           DB_NAME: mydb
-          JWT_SECRET: 67361d5b13797e1aafff637e0a4c6eeaad606d19056abc0bff904c9061792ac0
-          JWT_EXPIRES_IN: 7d
-          CLIENT_URL: http://localhost:3000
-          EMAIL_HOST: smtp.gmail.com
-          EMAIL_PORT: 5000
-          EMAIL_USER: 837shubham461@gmail.com
-          EMAIL_PASS: vdxdwpakstfagdzg
+          JWT_SECRET: ci-only-not-a-real-production-secret-123456789
+          JWT_EXPIRES_IN: 1h
+          CLIENT_URL: http://localhost:5173
+          RUN_DB_TESTS: "1"
+
+      - name: Check runtime dependencies
+        run: cd server && npm audit --omit=dev --audit-level=high
 
   build-frontend:
     name: Frontend Build
@@ -69,15 +69,24 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: "npm"
           cache-dependency-path: client/package-lock.json
 
       - name: Install client dependencies
-        run: cd client && npm install
+        run: cd client && npm ci
 
       - name: Build frontend
         run: cd client && npm run build
+
+      - name: Install browser
+        run: cd client && npx playwright install --with-deps chromium
+
+      - name: Run UI smoke test
+        run: cd client && npm run test:browser
+
+      - name: Check client dependencies
+        run: cd client && npm audit --audit-level=high
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4

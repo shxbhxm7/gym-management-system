@@ -1,4 +1,6 @@
 const pool = require("../config/db");
+const transaction = require("../utils/transaction");
+const HttpError = require("../utils/errors");
 
 // ==========================================
 // GET /api/plans
@@ -8,8 +10,8 @@ const getPlans = async (req, res, next) => {
     const gymId = req.user.gym_id;
 
     const [plans] = await pool.query(
-      `SELECT 
-        id, name, duration_in_months, 
+      `SELECT
+        id, name, duration_in_months,
         price, is_active, created_at
        FROM membership_plans
        WHERE gym_id = ?
@@ -35,8 +37,8 @@ const createPlan = async (req, res, next) => {
     const { name, duration_in_months, price } = req.body;
 
     const [result] = await pool.query(
-      `INSERT INTO membership_plans 
-       (gym_id, name, duration_in_months, price) 
+      `INSERT INTO membership_plans
+       (gym_id, name, duration_in_months, price)
        VALUES (?, ?, ?, ?)`,
       [gymId, name, duration_in_months, price],
     );
@@ -54,77 +56,38 @@ const createPlan = async (req, res, next) => {
 // ==========================================
 // PUT /api/plans/:id
 // ==========================================
-const updatePlan = async (req, res, next) => {
-  try {
-    const gymId = req.user.gym_id;
-    const planId = req.params.id;
-    const { name, duration_in_months, price, is_active } = req.body;
-
-    // Verify plan belongs to this gym
-    const [existing] = await pool.query(
-      "SELECT id FROM membership_plans WHERE id = ? AND gym_id = ?",
-      [planId, gymId],
-    );
-
-    if (existing.length === 0) {
-      return res.status(404).json({
-        success: false,
-        message: "Plan not found.",
-      });
+const updatePlan = async (req, res) => {
+  const gymId = req.user.gym_id;
+  const planId = req.params.id;
+  const { name, duration_in_months, price, is_active } = req.body;
+  await transaction(async db => {
+    const [plans] = await db.query("SELECT id FROM membership_plans WHERE id = ? AND gym_id = ? FOR UPDATE", [planId, gymId]);
+    if (!plans.length) throw new HttpError(404, "Plan not found.");
+    if (Number(is_active) === 0) {
+      const [active] = await db.query("SELECT COUNT(*) AS count FROM subscriptions WHERE plan_id = ? AND status = 'active' AND end_date >= CURDATE()", [planId]);
+      if (active[0].count > 0) throw new HttpError(400, "Cannot deactivate a plan with active memberships.");
     }
-
-    await pool.query(
-      `UPDATE membership_plans 
-       SET name = ?, duration_in_months = ?, price = ?, is_active = ?
-       WHERE id = ? AND gym_id = ?`,
-      [name, duration_in_months, price, is_active, planId, gymId],
-    );
-
-    res.json({
-      success: true,
-      message: "Plan updated successfully.",
-    });
-  } catch (error) {
-    next(error);
-  }
+    await db.query("UPDATE membership_plans SET name = ?, duration_in_months = ?, price = ?, is_active = ? WHERE id = ? AND gym_id = ?",
+      [name, duration_in_months, price, is_active, planId, gymId]);
+  });
+  res.json({ success: true, message: "Plan updated successfully." });
 };
 
 // ==========================================
 // DELETE /api/plans/:id
 // Soft delete — set is_active to false
 // ==========================================
-const deletePlan = async (req, res, next) => {
-  try {
-    const gymId = req.user.gym_id;
-    const planId = req.params.id;
-
-    // Check if plan has active subscriptions
-    const [activeSubscriptions] = await pool.query(
-      `SELECT COUNT(*) as count 
-       FROM subscriptions 
-       WHERE plan_id = ? AND status = 'active'`,
-      [planId],
-    );
-
-    if (activeSubscriptions[0].count > 0) {
-      return res.status(400).json({
-        success: false,
-        message: `Cannot delete plan with ${activeSubscriptions[0].count} active subscriptions. Deactivate subscriptions first.`,
-      });
-    }
-
-    await pool.query(
-      "UPDATE membership_plans SET is_active = 0 WHERE id = ? AND gym_id = ?",
-      [planId, gymId],
-    );
-
-    res.json({
-      success: true,
-      message: "Plan deactivated successfully.",
-    });
-  } catch (error) {
-    next(error);
-  }
+const deletePlan = async (req, res) => {
+  const gymId = req.user.gym_id;
+  const planId = req.params.id;
+  await transaction(async db => {
+    const [plans] = await db.query("SELECT id FROM membership_plans WHERE id = ? AND gym_id = ? FOR UPDATE", [planId, gymId]);
+    if (!plans.length) throw new HttpError(404, "Plan not found.");
+    const [rows] = await db.query("SELECT COUNT(*) AS count FROM subscriptions WHERE plan_id = ? AND status = 'active' AND end_date >= CURDATE()", [planId]);
+    if (rows[0].count > 0) throw new HttpError(400, "Cannot deactivate a plan with active memberships.");
+    await db.query("UPDATE membership_plans SET is_active = 0 WHERE id = ? AND gym_id = ?", [planId, gymId]);
+  });
+  res.json({ success: true, message: "Plan deactivated successfully." });
 };
 
 module.exports = {

@@ -1,4 +1,6 @@
 const pool = require("../config/db");
+const transaction = require("../utils/transaction");
+const HttpError = require("../utils/errors");
 
 // ==========================================
 // GET /api/clients
@@ -14,18 +16,22 @@ const getClients = async (req, res, next) => {
 
     // Build query dynamically based on filters
     let query = `
-      SELECT 
+      SELECT
         c.id,
         c.name,
         c.email,
         c.is_active,
-        c.created_at,
-        s.status as subscription_status,
+        c.created_at,cc.phone, c.password_hash IS NULL AS pending_invite, s.id AS period,
+        CASE WHEN EXISTS(SELECT 1 FROM holds WHERE subscription_id=s.id) THEN 'frozen' WHEN s.end_date < CURDATE() THEN 'expired' WHEN s.start_date > CURDATE() THEN 'upcoming' ELSE s.status END as subscription_status,
         s.end_date as subscription_end_date,
         mp.name as plan_name
       FROM clients c
-      LEFT JOIN subscriptions s ON c.id = s.client_id 
-        AND s.status = 'active'
+      LEFT JOIN client_contacts cc ON cc.client_id=c.id LEFT JOIN subscriptions s ON s.id = (
+        SELECT s2.id FROM subscriptions s2 WHERE s2.client_id = c.id AND s2.status = 'active'
+        ORDER BY CASE
+          WHEN s2.start_date <= CURDATE() AND s2.end_date >= CURDATE() THEN 0
+          WHEN s2.start_date > CURDATE() THEN 1 ELSE 2 END,
+          s2.end_date DESC, s2.id DESC LIMIT 1)
       LEFT JOIN membership_plans mp ON s.plan_id = mp.id
       WHERE c.gym_id = ?
     `;
@@ -34,8 +40,8 @@ const getClients = async (req, res, next) => {
 
     // Add search filter
     if (search) {
-      query += ` AND (c.name LIKE ? OR c.email LIKE ?)`;
-      params.push(`%${search}%`, `%${search}%`);
+      query += ` AND (c.name LIKE ? OR c.email LIKE ? OR cc.phone LIKE ?)`;
+      params.push(`%${search}%`,`%${search}%`, `%${search}%`);
     }
 
     // Add status filter
@@ -51,7 +57,7 @@ const getClients = async (req, res, next) => {
     const total = countResult[0].total;
 
     // Add pagination
-    query += ` ORDER BY c.created_at DESC LIMIT ? OFFSET ?`;
+    query += ` ORDER BY c.created_at DESC,c.id DESC LIMIT ? OFFSET ?`;
     params.push(parseInt(limit), parseInt(offset));
 
     const [clients] = await pool.query(query, params);
@@ -82,8 +88,8 @@ const getClient = async (req, res, next) => {
 
     // Get client — must belong to this gym
     const [clients] = await pool.query(
-      `SELECT id, name, email, is_active, created_at 
-       FROM clients 
+      `SELECT id, name, email, is_active, created_at
+       FROM clients
        WHERE id = ? AND gym_id = ?`,
       [clientId, gymId],
     );
@@ -97,7 +103,7 @@ const getClient = async (req, res, next) => {
 
     // Get subscription history
     const [subscriptions] = await pool.query(
-      `SELECT 
+      `SELECT
         s.id,
         s.start_date,
         s.end_date,
@@ -128,92 +134,31 @@ const getClient = async (req, res, next) => {
 // PUT /api/clients/:id
 // Update client name or active status
 // ==========================================
-const updateClient = async (req, res, next) => {
-  try {
-    const gymId = req.user.gym_id;
-    const clientId = req.params.id;
-    const { name, is_active } = req.body;
-
-    // Verify client belongs to this gym
-    const [existing] = await pool.query(
-      "SELECT id FROM clients WHERE id = ? AND gym_id = ?",
-      [clientId, gymId],
-    );
-
-    if (existing.length === 0) {
-      return res.status(404).json({
-        success: false,
-        message: "Client not found.",
-      });
+async function changeClient(actor, clientId, { name, is_active }) {
+  const gymId=actor.gym_id;
+  await transaction(async db => {
+    const [rows] = await db.query("SELECT id, name FROM clients WHERE id = ? AND gym_id = ? FOR UPDATE", [clientId, gymId]);
+    if (!rows.length) throw new HttpError(404, "Client not found.");
+    await db.query("UPDATE clients SET name = ?, is_active = ? WHERE id = ? AND gym_id = ?",
+      [name ?? rows[0].name, is_active, clientId, gymId]);
+    await require("../services/desk").record(db,actor,(Number(is_active)?"Updated ":"Deactivated ")+rows[0].name);
+    if (Number(is_active) === 0) {
+      await db.query("UPDATE subscriptions SET status = 'cancelled' WHERE client_id = ? AND status = 'active'", [clientId]);
+      await db.query("DELETE FROM auth_sessions WHERE gym_id = ? AND role = 'client' AND user_id = ?", [gymId, clientId]);
+      await db.query("DELETE FROM recovery WHERE gym_id=? AND role='client' AND user_id=?",[gymId,clientId]);
+      await db.query("UPDATE invite_tokens SET used = 1 WHERE client_id = ?", [clientId]);
     }
+  });
+}
 
-    await pool.query(
-      "UPDATE clients SET name = ?, is_active = ? WHERE id = ? AND gym_id = ?",
-      [name, is_active, clientId, gymId],
-    );
-
-    // If admin is deactivating the client via edit modal, also cancel
-    // any active subscription so re-activation/reassignment behaves cleanly.
-    if (parseInt(is_active) === 0) {
-      await pool.query(
-        `UPDATE subscriptions SET status = 'cancelled' 
-         WHERE client_id = ? AND status = 'active'`,
-        [clientId],
-      );
-    }
-
-    res.json({
-      success: true,
-      message: "Client updated successfully.",
-    });
-  } catch (error) {
-    next(error);
-  }
+const updateClient = async (req, res) => {
+  await changeClient(req.user, req.params.id, req.body);
+  res.json({ success: true, message: "Client updated successfully." });
 };
 
-// ==========================================
-// DELETE /api/clients/:id
-// Soft delete — deactivate client
-// ==========================================
-const deleteClient = async (req, res, next) => {
-  try {
-    const gymId = req.user.gym_id;
-    const clientId = req.params.id;
-
-    const [existing] = await pool.query(
-      "SELECT id FROM clients WHERE id = ? AND gym_id = ?",
-      [clientId, gymId],
-    );
-
-    if (existing.length === 0) {
-      return res.status(404).json({
-        success: false,
-        message: "Client not found.",
-      });
-    }
-
-    // Soft delete — set is_active to false
-    await pool.query(
-      "UPDATE clients SET is_active = 0 WHERE id = ? AND gym_id = ?",
-      [clientId, gymId],
-    );
-
-    // Cancel any active subscription — an inactive client shouldn't be
-    // holding a live membership, and this prevents a stale "active"
-    // subscription from blocking a future reassignment.
-    await pool.query(
-      `UPDATE subscriptions SET status = 'cancelled' 
-       WHERE client_id = ? AND status = 'active'`,
-      [clientId],
-    );
-
-    res.json({
-      success: true,
-      message: "Client deactivated successfully.",
-    });
-  } catch (error) {
-    next(error);
-  }
+const deleteClient = async (req, res) => {
+  await changeClient(req.user, req.params.id, { is_active: 0 });
+  res.json({ success: true, message: "Client deactivated successfully." });
 };
 
 module.exports = {

@@ -1,22 +1,30 @@
 import React from "react";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { useLocation,BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 import { AuthProvider } from "./context/AuthContext";
 import ProtectedRoute from "./components/common/ProtectedRoute";
 
-import AdminLogin from "./pages/auth/AdminLogin";
-import ClientLogin from "./pages/auth/ClientLogin";
+import RegisterGym from "./pages/auth/RegisterGym";
+import Login from "./pages/auth/Login";
+import Ridges from "./components/common/Ridges";
 import SetPassword from "./pages/auth/SetPassword";
-import Dashboard from "./pages/admin/Dashboard";
-import Clients from "./pages/admin/Clients";
-import Plans from "./pages/admin/Plans";
-import Payments from "./pages/admin/Payments";
-import ClientDashboard from "./pages/client/ClientDashboard";
-import PaymentHistory from "./pages/client/PaymentHistory";
+const Dashboard = React.lazy(() => import("./pages/admin/Dashboard"));
+const Clients = React.lazy(() => import("./pages/admin/Clients"));
+const Plans = React.lazy(() => import("./pages/admin/Plans"));
+const Payments = React.lazy(() => import("./pages/admin/Payments"));
+const ClientDashboard = React.lazy(() => import("./pages/client/ClientDashboard"));
+const PaymentHistory = React.lazy(() => import("./pages/client/PaymentHistory"));
 
+import Account,{Recovery} from "./pages/Account";
+import Desk from "./pages/Desk";
+function SearchPage({Page}){
+  const {search}=useLocation();
+  return <Page key={search}/>;
+}
 function App() {
   return (
     <BrowserRouter>
+      <Ridges />
       <AuthProvider>
         <Toaster
           position="top-right"
@@ -28,10 +36,16 @@ function App() {
             },
           }}
         />
+        <React.Suspense fallback={<div role="status" className="route-loader">Loading…</div>}>
         <Routes>
-          <Route path="/" element={<Navigate to="/admin/login" replace />} />
-          <Route path="/admin/login" element={<AdminLogin />} />
-          <Route path="/client/login" element={<ClientLogin />} />
+          <Route path="/forgot" element={<Recovery/>}/>
+          <Route path="/reset" element={<Recovery reset/>}/>
+          <Route path="/settings" element={<ProtectedRoute><Account/></ProtectedRoute>}/>
+          <Route path="/admin/desk" element={<ProtectedRoute requiredRole="admin"><Desk/></ProtectedRoute>}/>
+          <Route path="/" element={<Navigate to={localStorage.getItem("gfRole")==="client"?"/client/login":"/admin/login"} replace />} />
+          <Route path="/admin/login" element={<Login key="admin" />} />
+          <Route path="/admin/register" element={<RegisterGym />} />
+          <Route path="/client/login" element={<Login key="member" member />} />
           <Route path="/set-password" element={<SetPassword />} />
 
           <Route
@@ -46,7 +60,7 @@ function App() {
             path="/admin/clients"
             element={
               <ProtectedRoute requiredRole="admin">
-                <Clients />
+                <SearchPage Page={Clients}/>
               </ProtectedRoute>
             }
           />
@@ -62,7 +76,7 @@ function App() {
             path="/admin/payments"
             element={
               <ProtectedRoute requiredRole="admin">
-                <Payments />
+                <SearchPage Page={Payments}/>
               </ProtectedRoute>
             }
           />
@@ -86,6 +100,7 @@ function App() {
 
           <Route path="*" element={<Navigate to="/admin/login" replace />} />
         </Routes>
+        </React.Suspense>
       </AuthProvider>
     </BrowserRouter>
   );

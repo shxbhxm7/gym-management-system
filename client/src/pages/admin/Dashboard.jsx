@@ -1,3 +1,8 @@
+import {Summary} from "../Desk";
+import Revenue from "../../components/common/Revenue";
+import { Link } from "react-router-dom";
+import MemberStatusBadge from "../../components/common/MemberStatusBadge";
+import { getInitials } from "../../utils/formatters";
 import React from "react";
 import { useState, useEffect } from "react";
 import Sidebar from "../../components/common/Sidebar";
@@ -29,31 +34,7 @@ const Dashboard = () => {
     fetchData();
   }, []);
 
-  const getStatusBadge = (client) => {
-    if (!client.subscription_status)
-      return <span className="badge badge-expired">No Plan</span>;
-    const daysLeft = client.subscription_end_date
-      ? Math.ceil(
-          (new Date(client.subscription_end_date) - new Date()) /
-            (1000 * 60 * 60 * 24),
-        )
-      : 0;
-    if (daysLeft < 0)
-      return <span className="badge badge-expired">Expired</span>;
-    if (daysLeft <= 7)
-      return <span className="badge badge-expiring">{daysLeft}d left</span>;
-    return <span className="badge badge-active">Active</span>;
-  };
 
-  const getInitials = (name) => {
-    if (!name) return "?";
-    return name
-      .split(" ")
-      .map((n) => n[0])
-      .join("")
-      .toUpperCase()
-      .slice(0, 2);
-  };
 
   if (loading) {
     return (
@@ -67,7 +48,7 @@ const Dashboard = () => {
             justifyContent: "center",
           }}
         >
-          <div className="spinner" style={{ width: "40px", height: "40px" }} />
+          <div className="pulse" />
         </div>
       </div>
     );
@@ -78,56 +59,17 @@ const Dashboard = () => {
       <Sidebar />
       <div className="main-content">
         <Header title="Dashboard" />
-        <div className="stats-grid">
-          <StatCard
-            label="Total Clients"
-            value={stats?.totalClients ?? 0}
-            sub="+8 this month"
-            icon="ti-users"
-          />
-          <StatCard
-            label="Active Members"
-            value={stats?.activeSubscriptions ?? 0}
-            sub={`${stats?.totalClients ? Math.round((stats.activeSubscriptions / stats.totalClients) * 100) : 0}% retention`}
-            icon="ti-user-check"
-          />
-          <StatCard
-            label="Expiring Soon"
-            value={stats?.expiredSubscriptions ?? 0}
-            sub="Need renewal"
-            subColor="var(--warning)"
-            icon="ti-clock"
-          />
-          <StatCard
-            label="Monthly Revenue"
-            value={`₹${Number(stats?.monthlyRevenue ?? 0).toLocaleString("en-IN")}`}
-            sub="This month"
-            subColor="var(--gold)"
-            icon="ti-currency-rupee"
-          />
-        </div>
-
+        {stats ? <div className="stats-grid">
+          <StatCard label="Monthly revenue" value={"₹" + Number(stats.monthlyRevenue).toLocaleString("en-IN")} sub={stats.previousRevenue!=null?"Last month ₹"+Number(stats.previousRevenue).toLocaleString("en-IN"):"Paid this month"} icon="ti-currency-rupee" />
+          <StatCard label="Clients" value={stats.totalClients} sub="Active accounts" icon="ti-users" />
+          <StatCard label="Active plans" value={stats.activeSubscriptions} sub="Current subscriptions" icon="ti-user-check" />
+          <StatCard label="Expired plans" value={stats.expiredSubscriptions} sub="Past end date" icon="ti-clock" />
+        </div> : <p role="alert">Dashboard data unavailable. Please refresh.</p>}
+        <Summary/><Revenue />
         <div className="table-container">
           <div className="table-header">
-            <span
-              style={{
-                fontSize: "15px",
-                fontWeight: "600",
-                color: "var(--text-primary)",
-              }}
-            >
-              Recent Clients
-            </span>
-            <a
-              href="/admin/clients"
-              style={{
-                color: "var(--gold)",
-                fontSize: "13px",
-                textDecoration: "none",
-              }}
-            >
-              View all →
-            </a>
+            <h2>Recent clients</h2>
+            <Link to="/admin/clients">View all →</Link>
           </div>
           <table>
             <thead>
@@ -139,7 +81,7 @@ const Dashboard = () => {
               </tr>
             </thead>
             <tbody>
-              {recentClients.length === 0 ? (
+              {!stats ? <tr><td colSpan={4}>Clients unavailable</td></tr> : recentClients.length === 0 ? (
                 <tr>
                   <td
                     colSpan={4}
@@ -155,7 +97,7 @@ const Dashboard = () => {
               ) : (
                 recentClients.map((client) => (
                   <tr key={client.id}>
-                    <td>
+                    <td data-label="Client">
                       <div style={{ display: "flex", alignItems: "center" }}>
                         <div className="avatar">{getInitials(client.name)}</div>
                         <span
@@ -168,9 +110,9 @@ const Dashboard = () => {
                         </span>
                       </div>
                     </td>
-                    <td>{client.email}</td>
-                    <td>{client.plan_name || "—"}</td>
-                    <td>{getStatusBadge(client)}</td>
+                    <td data-label="Email">{client.email}</td>
+                    <td data-label="Plan">{client.plan_name || "—"}</td>
+                    <td data-label="Status"><MemberStatusBadge client={client} /></td>
                   </tr>
                 ))
               )}

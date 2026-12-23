@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import Sidebar from "../../components/common/Sidebar";
+import {Receipt} from "../../components/common/Tools";
 import Header from "../../components/common/Header";
 import { useAuth } from "../../context/AuthContext";
 import api from "../../api/axios";
@@ -69,7 +70,7 @@ const PaymentHistory = () => {
                 left: 0,
                 right: 0,
                 height: "2px",
-                background: "linear-gradient(90deg, #F5A623, #D4890A)",
+                background: "linear-gradient(90deg, #c2fc48, #9be635)",
               }}
             />
             <div
@@ -87,7 +88,7 @@ const PaymentHistory = () => {
               style={{
                 fontSize: "24px",
                 fontWeight: "700",
-                color: "var(--gold)",
+                color: "var(--accent)",
               }}
             >
               ₹{totalPaid.toLocaleString("en-IN")}
@@ -110,7 +111,7 @@ const PaymentHistory = () => {
                 left: 0,
                 right: 0,
                 height: "2px",
-                background: "linear-gradient(90deg, #F5A623, #D4890A)",
+                background: "linear-gradient(90deg, #c2fc48, #9be635)",
               }}
             />
             <div
@@ -189,7 +190,7 @@ const PaymentHistory = () => {
                 ) : (
                   payments.map((payment) => (
                     <tr key={payment.id}>
-                      <td
+                      <td data-label="Plan"
                         style={{
                           color: "var(--text-primary)",
                           fontWeight: "500",
@@ -197,15 +198,15 @@ const PaymentHistory = () => {
                       >
                         {payment.plan_name}
                       </td>
-                      <td style={{ color: "var(--gold)", fontWeight: "600" }}>
+                      <td data-label="Amount" style={{ color: "var(--accent)", fontWeight: "600" }}>
                         ₹{Number(payment.amount).toLocaleString("en-IN")}
                       </td>
-                      <td>
+                      <td data-label="Date">
                         {new Date(payment.payment_date).toLocaleDateString(
                           "en-IN",
                         )}
                       </td>
-                      <td
+                      <td data-label="Period"
                         style={{ fontSize: "12px", color: "var(--text-muted)" }}
                       >
                         {new Date(payment.start_date).toLocaleDateString(
@@ -214,7 +215,7 @@ const PaymentHistory = () => {
                         →{" "}
                         {new Date(payment.end_date).toLocaleDateString("en-IN")}
                       </td>
-                      <td>{getStatusBadge(payment.status)}</td>
+                      <td data-label="Status">{getStatusBadge(payment.status)}<Receipt payment={payment}/></td>
                     </tr>
                   ))
                 )}

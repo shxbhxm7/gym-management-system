@@ -21,6 +21,8 @@ const getPayments = async (req, res, next) => {
         p.amount,
         p.status,
         p.payment_date,
+        p.payment_method,
+        p.reference_note,s.start_date,s.end_date,
         c.name as client_name,
         c.email as client_email,
         mp.name as plan_name,
@@ -40,6 +42,17 @@ const getPayments = async (req, res, next) => {
       params.push(status);
     }
 
+    for(const [key,op] of [["from",">="],["to","<="],["method","="],["search","LIKE"]]){
+      const value=req.query[key];
+      if(!value) continue;
+      if(key==="search"){
+        query+=" AND (c.name LIKE ? OR c.email LIKE ? OR p.id=?)";
+        params.push("%"+value+"%","%"+value+"%",Number(value)||0);
+      }else{
+        query+=" AND "+(key==="method"?"p.payment_method":"DATE(p.payment_date)")+" "+op+" ?";
+        params.push(value);
+      }
+    }
     // Filter by month
     if (month) {
       query += ` AND MONTH(p.payment_date) = ?`;
@@ -58,7 +71,7 @@ const getPayments = async (req, res, next) => {
     const total = countResult[0].total;
 
     // Add pagination
-    query += ` ORDER BY p.payment_date DESC LIMIT ? OFFSET ?`;
+    query += ` ORDER BY p.payment_date DESC,p.id DESC LIMIT ? OFFSET ?`;
     params.push(parseInt(limit), (page - 1) * parseInt(limit));
 
     const [payments] = await pool.query(query, params);
@@ -166,6 +179,8 @@ const getPayment = async (req, res, next) => {
         p.amount,
         p.status,
         p.payment_date,
+        p.payment_method,
+        p.reference_note,
         c.name as client_name,
         c.email as client_email,
         mp.name as plan_name,
@@ -224,7 +239,7 @@ const getClientPayments = async (req, res, next) => {
         p.id,
         p.amount,
         p.status,
-        p.payment_date,
+        p.payment_date,p.payment_method,
         mp.name as plan_name,
         s.start_date,
         s.end_date

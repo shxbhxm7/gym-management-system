@@ -1,3 +1,6 @@
+import PasswordField from "./PasswordField";
+import AuthFrame from "./AuthFrame";
+import { Link } from "react-router-dom";
 import React from "react";
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -12,7 +15,7 @@ const SetPassword = () => {
   });
   const [loading, setLoading] = useState(false);
   const [searchParams] = useSearchParams();
-  const token = searchParams.get("token");
+  const token = new URLSearchParams(window.location.hash.slice(1)).get("token") || searchParams.get("token");
   const { login } = useAuth();
   const navigate = useNavigate();
 
@@ -25,8 +28,8 @@ const SetPassword = () => {
       toast.error("Passwords do not match");
       return;
     }
-    if (formData.password.length < 6) {
-      toast.error("Password must be at least 6 characters");
+    if (formData.password.length < 10) {
+      toast.error("Password must be at least 10 characters");
       return;
     }
     setLoading(true);
@@ -35,9 +38,11 @@ const SetPassword = () => {
         token,
         password: formData.password,
       });
-      login(response.data.user, response.data.token);
+      localStorage.setItem("gfRole","client");
+      localStorage.setItem("gfGym",response.data.user.gym_id);
+      login(response.data.user);
       toast.success("Password set! Welcome to GymFlow.");
-      navigate("/client/dashboard");
+      navigate("/client/dashboard", { replace: true });
     } catch (error) {
       toast.error(error.response?.data?.message || "Invalid or expired link");
     } finally {
@@ -45,120 +50,16 @@ const SetPassword = () => {
     }
   };
 
-  if (!token) {
-    return (
-      <div
-        style={{
-          minHeight: "100vh",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          background: "var(--bg-primary)",
-        }}
-      >
-        <div style={{ textAlign: "center" }}>
-          <div style={{ fontSize: "48px", marginBottom: "16px" }}>⚠️</div>
-          <div
-            style={{
-              color: "var(--text-primary)",
-              fontSize: "18px",
-              fontWeight: "600",
-            }}
-          >
-            Invalid invite link
-          </div>
-          <div style={{ color: "var(--text-muted)", marginTop: "8px" }}>
-            Please use the link from your invite email.
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div
-      style={{
-        minHeight: "100vh",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        background: "var(--bg-primary)",
-      }}
-    >
-      <div
-        style={{
-          background: "#111",
-          border: "1px solid rgba(255,255,255,0.07)",
-          borderRadius: "16px",
-          padding: "40px",
-          width: "100%",
-          maxWidth: "400px",
-        }}
-      >
-        <div style={{ textAlign: "center", marginBottom: "32px" }}>
-          <div
-            style={{
-              fontSize: "32px",
-              fontWeight: "800",
-              background: "linear-gradient(135deg, #F5A623, #D4890A)",
-              WebkitBackgroundClip: "text",
-              WebkitTextFillColor: "transparent",
-              backgroundClip: "text",
-            }}
-          >
-            GymFlow
-          </div>
-          <div
-            style={{
-              fontSize: "14px",
-              color: "var(--text-muted)",
-              marginTop: "6px",
-            }}
-          >
-            Set your password to activate your account
-          </div>
-        </div>
-
-        <form onSubmit={handleSubmit}>
-          <div className="form-group">
-            <label className="form-label">New Password</label>
-            <input
-              type="password"
-              name="password"
-              value={formData.password}
-              onChange={handleChange}
-              placeholder="Min. 6 characters"
-              required
-            />
-          </div>
-          <div className="form-group">
-            <label className="form-label">Confirm Password</label>
-            <input
-              type="password"
-              name="confirmPassword"
-              value={formData.confirmPassword}
-              onChange={handleChange}
-              placeholder="Repeat your password"
-              required
-            />
-          </div>
-          <button
-            type="submit"
-            className="btn-primary"
-            disabled={loading}
-            style={{
-              width: "100%",
-              padding: "12px",
-              marginTop: "8px",
-              opacity: loading ? 0.7 : 1,
-            }}
-          >
-            {loading ? "Activating..." : "Activate Account"}
-          </button>
-        </form>
-      </div>
-    </div>
-  );
+  return <AuthFrame member title={token ? "Set your password" : "Invitation missing"} description={token ? "Use at least 10 characters to activate your account." : "Open the link in your invitation email to continue."}>
+    {token && <form onSubmit={handleSubmit}>
+      {["password", "confirmPassword"].map(name => <div key={name}><label htmlFor={name}>
+        {name === "password" ? "New password" : "Confirm password"}
+        </label><PasswordField name={name} autoComplete="new-password" required minLength={10} maxLength={72} onChange={handleChange}/>
+      </div>)}
+      <button type="submit" className="btn-primary" disabled={loading}>{loading ? "Activating…" : "Activate account"}</button>
+    </form>}
+    <footer><Link to="/client/login">Back to sign in</Link></footer>
+  </AuthFrame>;
 };
 
 export default SetPassword;
