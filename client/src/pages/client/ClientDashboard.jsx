@@ -27,6 +27,10 @@ const ClientDashboard = () => {
   }, [user]);
 
   const activeSubscription = subscriptions.find((s) => s.status === "active");
+  const latestSubscription = subscriptions.filter((s) => s.status !== "cancelled")
+    .reduce((latest, s) => !latest || s.end_date > latest.end_date ? s : latest, null);
+  const renewalNotice = latestSubscription?.notice_ready &&
+    ["active", "expired"].includes(latestSubscription.status) ? latestSubscription : null;
 
   const getStatusColor = (status) => {
     if (status === "active") return "var(--success)";
@@ -113,6 +117,12 @@ const ClientDashboard = () => {
           </div>
         </div>
 
+        {renewalNotice && (
+          <section className="panel desk" role="status" style={{marginBottom: 20}}>
+            <h2>Membership renewal reminder</h2>
+            <p>{renewalNotice.status === "expired" ? "Your membership has expired." : "Your membership ends on " + renewalNotice.end_date + "."} Contact your gym to renew.</p>
+          </section>
+        )}
         {/* Active Membership Card */}
         {activeSubscription ? (
           <div

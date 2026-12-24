@@ -124,3 +124,9 @@ CREATE TABLE IF NOT EXISTS client_contacts (
  client_id INT PRIMARY KEY, phone VARCHAR(20) NOT NULL,
  FOREIGN KEY(client_id) REFERENCES clients(id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS renewal_notices (
+ subscription_id INT NOT NULL, due DATE NOT NULL, created_at DATETIME NOT NULL,
+ PRIMARY KEY(subscription_id,due),
+ FOREIGN KEY(subscription_id) REFERENCES subscriptions(id) ON DELETE CASCADE
+);

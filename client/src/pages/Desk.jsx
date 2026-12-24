@@ -226,6 +226,7 @@ export default function Desk() {
                   <div>
                     <b>{r.name}</b>
                     <p>
+                      {r.notice_ready && !r.frozen_on ? "Renewal reminder · " : ""}
                       {r.plan} ·{" "}
                       {r.frozen_on
                         ? "Frozen " + r.frozen_on

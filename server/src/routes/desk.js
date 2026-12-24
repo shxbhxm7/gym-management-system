@@ -75,6 +75,7 @@ router.get("/", admin, async (req, res) => {
     query(`SELECT c.id,c.name,p.name AS plan,p.id AS plan_id,p.price,p.is_active,p.duration_in_months,
       DATE_ADD(GREATEST(CURDATE(),DATE_ADD(s.end_date,INTERVAL 1 DAY)),INTERVAL p.duration_in_months MONTH) AS next_end,
       s.id AS period,s.end_date,h.frozen_on,DATEDIFF(s.end_date,CURDATE()) AS remaining,
+      EXISTS(SELECT 1 FROM renewal_notices rn WHERE rn.subscription_id=s.id AND rn.due=s.end_date) AS notice_ready,
       GREATEST(CURDATE(),DATE_ADD(s.end_date,INTERVAL 1 DAY)) AS next_start
       ${latest} AND c.gym_id=? AND s.start_date<=CURDATE() AND (s.end_date<=CURDATE()+INTERVAL 7 DAY OR h.subscription_id IS NOT NULL)
       ORDER BY s.end_date DESC`),

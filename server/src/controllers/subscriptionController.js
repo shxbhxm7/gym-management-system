@@ -76,6 +76,7 @@ const getClientSubscriptions = async (req, res, next) => {
         s.id,
         s.start_date,
         s.end_date,
+        EXISTS(SELECT 1 FROM renewal_notices rn WHERE rn.subscription_id=s.id AND rn.due=s.end_date) AS notice_ready,
         mp.name as plan_name,
         COALESCE(p.amount, mp.price) AS price,
         mp.duration_in_months,

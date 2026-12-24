@@ -235,6 +235,7 @@ export default function Account() {
                     />{" "}
                     Email reminders at 7, 3 and 0 days before expiry
                   </label>
+                  <p className="form-hint">{info.emailDeliveryConfigured ? "Email delivery is configured. Enable this option to notify members." : "In-app renewal notices are automatic. Email delivery will require a verified sender."}</p>
                 </>
               ) : (
                 <>

@@ -24,6 +24,7 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     const member = { id: 2, name: "Demo Member", role: "client", gym_id: 17, email: "member@example.test" };
     const requests = [];
     let active = true;
+    let membershipNotice = false;
     const payment = { id: 7, client_name: member.name, amount: 500, payment_method: "upi", reference_note: "Receipt 123", payment_date: "2026-12-01", status: "paid" };
     await page.route("**/api/**", async route => {
       const req = route.request();
@@ -51,7 +52,9 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
         const visible = new URL(req.url()).searchParams.get("status") === (active ? "active" : "inactive");
         return send(200, { data: visible ? [{...member, is_active: Number(active), created_at:"2026-12-01"}] : [], pagination: {total: Number(visible)} });
       }
-      if (endpoint === "/api/subscriptions/2") return send(200, { success: true, data: { subscriptions: [] } });
+      if (endpoint === "/api/subscriptions/2") return send(200, { success: true, data: { subscriptions: membershipNotice ? [
+        {id:9, plan_name:"Monthly", start_date:"2026-12-01", end_date:"2026-12-27", status:"active", notice_ready:1, days_remaining:3, duration_in_months:1, price:"1500"}
+      ] : [] } });
       if (endpoint === "/api/payments/client/2") return send(200, { success: true, data: { payments: [] } });
       return send(200, { success: true, data: [] });
     });
@@ -136,6 +139,11 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     await page.locator('button[type="submit"]').click();
     await page.waitForURL("**/client/dashboard");
     await page.getByText("No Active Membership").waitFor();
+    await fits();
+    membershipNotice = true;
+    await page.reload();
+    await page.getByRole("heading", {name:"Membership renewal reminder"}).waitFor();
+    await page.getByText("Your membership ends on 2026-12-27. Contact your gym to renew.").waitFor();
     await fits();
     await page.goto(origin + "/client/payments");
     await page.getByRole("heading", {name:"Payment History"}).waitFor();

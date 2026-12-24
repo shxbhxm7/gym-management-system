@@ -167,7 +167,7 @@ router.get("/", async (req, res) => {
           [req.user.id],
         )
       : [[]];
-  res.json({ gym, sessions, phone: contact?.phone || "" });
+  res.json({ gym, sessions, phone: contact?.phone || "", emailDeliveryConfigured: require("../services/renewalScheduler").emailConfigured() });
 });
 router.put(
   "/",

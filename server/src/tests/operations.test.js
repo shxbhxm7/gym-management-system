@@ -8,6 +8,7 @@ const app = require("../app");
 const pool = require("../config/db");
 const mail = require("../config/email");
 const { reminders } = require("../services/desk");
+const { runRenewalScan } = require("../services/renewalScheduler");
 const { randomUUID } = require("crypto");
 const post = (a, url, data = {}) =>
   a
@@ -91,6 +92,11 @@ run("Membership operations", () => {
       "UPDATE subscriptions SET end_date=CURDATE()+INTERVAL 3 DAY WHERE id=?",
       [period],
     );
+    expect(await runRenewalScan({ gymId: ids[0], sendEmail:false })).toMatchObject({created:1});
+    expect(await runRenewalScan({ gymId: ids[0], sendEmail:false })).toMatchObject({created:0});
+    expect((await a.get("/api/desk")).body.due[0]).toMatchObject({ notice_ready:1 });
+    expect((await b.get("/api/desk")).body.due).toHaveLength(0);
+    expect((await m.get("/api/subscriptions/" + id)).body.data.subscriptions[0]).toMatchObject({notice_ready:1});
     await reminders(ids[0]);
     expect(mail.sendText).not.toHaveBeenCalled();
     await a
