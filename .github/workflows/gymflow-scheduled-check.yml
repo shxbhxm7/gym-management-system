@@ -1,0 +1,32 @@
+name: GymFlow scheduled health check
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: gymflow-scheduled-health
+  cancel-in-progress: false
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    env:
+      GYMFLOW_URL: https://gymflow-fit.onrender.com
+    steps:
+      - name: Wake service and verify health
+        shell: bash
+        run: |
+          set -euo pipefail
+          check() {
+            curl --silent --show-error --fail --max-time 100 "$GYMFLOW_URL/api/health" -o "$RUNNER_TEMP/gymflow-health.json" &&
+              jq -e '.status == "OK"' "$RUNNER_TEMP/gymflow-health.json" >/dev/null &&
+              curl --silent --show-error --fail --max-time 30 "$GYMFLOW_URL/admin/login" -o "$RUNNER_TEMP/gymflow-login.html" &&
+              grep -qi 'id="root"' "$RUNNER_TEMP/gymflow-login.html"
+          }
+          if ! check; then
+            echo 'Initial check failed; retrying in 60 seconds.'
+            sleep 60
+            check
+          fi
+          echo 'GymFlow health and login HTML passed.'
