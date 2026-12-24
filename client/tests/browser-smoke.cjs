@@ -109,6 +109,7 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     await page.getByText("No note was saved for this payment.").waitFor();
     await page.getByRole("button", {name: "Close"}).click();
     await page.goto(origin + "/admin/clients");
+    await page.getByRole("button", {name:"Add client", exact:true}).waitFor();
     const remove = page.getByRole("button", {name:"Deactivate", exact:true});
     await remove.click();
     await fits();

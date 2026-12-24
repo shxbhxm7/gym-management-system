@@ -183,7 +183,7 @@ const Clients = () => {
             </div>
           </div>
           <button className="btn-primary" onClick={() => import.meta.env.VITE_PUBLIC_TOUR==="true"?toast("Read-only demo"):setShowModal(true)}>
-            <i className="ti ti-plus" style={{ marginRight: 6 }} />
+            <i aria-hidden="true" className="ti ti-plus" style={{ marginRight: 6 }} />
             Add client
           </button>
         </div>
