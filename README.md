@@ -1,70 +1,144 @@
-# GymFlow — Gym Membership Management
+# GymFlow — Gym Management Platform
 
-See [START-HERE.md](START-HERE.md) for this release, the local preview, and migration 002. Earlier audit and test documents describe the previous build.
+GymFlow is a full-stack, multi-tenant gym management application for gym owners and members, with an integrated front-desk view. It streamlines membership administration, renewals, attendance, payment records, and member self-service in one responsive web application.
 
-A React + Express + MySQL application for gym owners and members. Gym owners manage plans, enroll members and record payments; members view their own memberships and payment history.
+**[Live application](https://gymflow-fit.onrender.com)** · **[Read-only product demo](https://gymflow-shubham-demo.leaflessjaguar128.chatgpt.site)** · **[API health](https://gymflow-fit.onrender.com/api/health)** · **[GitHub Actions](https://github.com/shxbhxm7/gym-management-system/actions)**
 
-## Architecture
+> The live application supports real accounts. The separate public demo contains synthetic data only and does not require an account. Please use synthetic information when exploring the live application. The Free hosting tier may take a moment to wake up.
 
+## What GymFlow does
+
+| Gym owner / front desk | Member |
+| --- | --- |
+| Register a gym and invite members with single-use activation links | Activate an account and sign in using a gym ID |
+| Manage clients, membership plans and subscription periods | View membership status, validity and renewal reminders |
+| Assign or renew plans, freeze and resume memberships | View payment history |
+| Record manual payments and generate printable receipts | Access a time-limited QR pass for check-in |
+| Track revenue, attendance and upcoming expirations | Manage account and session settings |
+
+### Automation and reliability
+
+- **Membership renewal scheduler:** scans on server startup and every hour while running; creates durable notices for the latest, non-frozen memberships due within seven days or already expired.
+- **Duplicate prevention:** the database keys renewal notices by subscription and due date. Restarting or running concurrent scans does not create duplicate notices.
+- **Hourly uptime workflow:** GitHub Actions checks the public health endpoint and login HTML at minute 17 of each hour, with a 60-second retry after failure. The health endpoint checks database connectivity.
+- **Database-backed authentication:** bcrypt password hashes, signed JWTs with revocable sessions, HttpOnly/SameSite cookies, and gym-scoped authorization. Sensitive member records are restricted to the authenticated tenant or member.
+
+## Technology stack
+
+| Layer | Technology |
+| --- | --- |
+| Frontend | React, Vite, React Router, Recharts, Motion |
+| Backend | Node.js, Express, REST APIs |
+| Database | MySQL 8 locally; TiDB Cloud (MySQL-compatible) in the hosted environment |
+| Authentication | JWT, bcrypt, persisted sessions, role and tenant guards |
+| Testing | Jest, Supertest, Playwright, MySQL integration tests |
+| Deployment | Docker, Render, HTTPS |
+| CI and monitoring | GitHub Actions, scheduled HTTP health checks |
+| Optional email | Resend (requires a verified sending domain) |
+
+## System architecture
+
+```mermaid
+flowchart LR
+    U[Owner or member] -->|HTTPS| W[React SPA]
+    W -->|Same-origin REST API| A[Express API]
+    A --> V[Validation and session / tenant guards]
+    V --> S[Controllers and services]
+    S -->|Queries and transactions| D[(MySQL / TiDB)]
+    R[Renewal scheduler] -->|Idempotent notices| D
+    S -. Optional email .-> E[Resend]
+    G[GitHub Actions] -->|Scheduled GET| A
 ```
-Browser (React + React Router)
-     | HTTPS, same-origin /api
-     | HttpOnly session cookie + CSRF header
-Express routes -> validation -> auth / role / tenant guards
-     | controllers -> auth/session services -> transaction helper
-MySQL (gyms, admins, clients, plans, subscriptions, payments,
-       invite token hashes, revocable sessions)
-     |
-Resend API — member invitation emails
+
+The multi-stage Docker build serves the compiled React application and API from a single Express origin, avoiding cross-site cookie configuration. Database transactions protect membership and payment assignments, and permission checks enforce gym-level isolation.
+
+## Repository branches
+
+- [`deploy/render`](https://github.com/shxbhxm7/gym-management-system/tree/deploy/render) — current deployed application, hardened API, migrations, Docker and Render configuration. **Use this branch to run the live version locally.**
+- [`dev`](https://github.com/shxbhxm7/gym-management-system/tree/dev) — default development branch and scheduled health workflow. The earlier application code on this branch is not the current production build.
+
+## Run locally
+
+### Prerequisites
+
+- Node.js **22.12 or newer**, npm and Git
+- MySQL 8.0+
+- A new, non-production database
+
+Clone the deployment branch:
+
+```bash
+git clone -b deploy/render https://github.com/shxbhxm7/gym-management-system.git
+cd gym-management-system
 ```
 
-Authentication uses bcrypt password hashes, signed HS256 JWTs with a persisted server-side session ID, and HttpOnly/SameSite cookies. Production cookies require HTTPS. Every protected request checks that the session still exists and the account is active; logout and member deactivation revoke sessions. Member login includes the gym ID because the same email may belong to different gyms. Admin operations are scoped to the authenticated gym, and members may read only their own subscription and payment records.
+### 1. Set up MySQL
 
-## Local setup (Windows / Linux / macOS)
+Create a dedicated local database:
 
-Prerequisites: Node.js 22.12+ and MySQL 8.0+. Create a **new** non-production database and preferably a least-privilege MySQL user.
+```sql
+CREATE DATABASE gymflow CHARACTER SET utf8mb4;
+```
 
-1. Initialize a fresh database:
+Load [`server/db/schema.sql`](https://github.com/shxbhxm7/gym-management-system/blob/deploy/render/server/db/schema.sql) into this database using MySQL Workbench, or run from the project root in Bash or Windows CMD:
 
-   ```sql
-   CREATE DATABASE gymflow CHARACTER SET utf8mb4;
-   ```
+```bash
+mysql -u root -p gymflow < server/db/schema.sql
+```
 
-   Load `server/db/schema.sql` using MySQL Workbench, or from a command prompt:
-   ```bash
-   mysql -u root -p gymflow < server/db/schema.sql
-   ```
+### 2. Configure the backend
 
-   In PowerShell, run the file using MySQL Workbench or CMD for the input-redirection command. The old Workbench export in `docs/legacy-schema.sql.txt` is historical and contains destructive DROP statements; **do not run it**.
+Copy `server/.env.example` to `server/.env` and supply your local credentials. Example:
 
-2. In `server`, copy `.env.example` to `.env`. Add the database credentials, set `DB_NAME=gymflow` and generate a fresh secret:
-   ```bash
-   node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
-   ```
-   Paste the output only into your local JWT_SECRET or your host's secret settings. Do not commit it.
+```dotenv
+PORT=5000
+NODE_ENV=development
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_USER=your_mysql_user
+DB_PASSWORD=your_mysql_password
+DB_NAME=gymflow
+JWT_SECRET=your_generated_secret
+JWT_EXPIRES_IN=1h
+CLIENT_URL=http://localhost:5173
+TRUST_PROXY=0
+ALLOW_GYM_REGISTRATION=true
+MANUAL_INVITES=true
+RESEND_API_KEY=
+EMAIL_FROM=
+```
 
-3. Start the server:
-   ```bash
-   cd server
-   npm ci
-   npm run dev
-   ```
+Generate a fresh JWT secret locally:
 
-4. In a second terminal:
-   ```bash
-   cd client
-   npm ci
-   npm run dev
-   ```
-   Open http://localhost:5173. Vite proxies /api to http://localhost:5000. Create a gym owner account via the admin signup screen. The gym ID is visible in the sidebar and included in invitations.
+```bash
+node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+```
 
-5. To send email, provision your own Resend API key and a verified sender domain. Set RESEND_API_KEY and EMAIL_FROM. An unsent invite is reported explicitly; retry by submitting the same unactivated member email. Invite links expire after 24 hours; each retry replaces the previous token.
+Never commit `.env`, credentials, JWT secrets, or invitation tokens. Keep Resend variables empty when using manual invitations.
 
-## Existing database
+```bash
+cd server
+npm ci
+npm run dev
+```
 
-Back up your database before changing it. Do not drop data. For unmodified legacy installs only, run `server/db/migrations/001_auth_hardening.sql` once, then inspect payments and add missing fields per the migration comments. Old plaintext invitations will be invalidated and old bearer-token JWTs will no longer work: users must log in again and pending members need new invitations. Then apply `server/db/migrations/002_operations.sql`. Verify both migrations in a staging database before applying to real records.
+### 3. Start the frontend
 
-## Tests
+Open a second terminal at the project root:
+
+```bash
+cd client
+npm ci
+npm run dev
+```
+
+Open [http://localhost:5173](http://localhost:5173). Vite proxies API requests to Express on port 5000. Create a test gym through `/admin/register` and use synthetic members to explore the workflows.
+
+## Test and verify
+
+**Full local backend test run (25 December 2026): 43 passed across 6 suites; 0 failures or skips.** The frontend production build, mocked-API browser smoke test, and deployed health and login HTML checks were also verified. These checks are not a substitute for a security audit or load test.
+
+Backend unit/API tests:
 
 ```bash
 cd server
@@ -72,7 +146,17 @@ npm ci
 npm test -- --runInBand
 ```
 
-Unit/API regression tests use a mocked MySQL pool. For the integration suite, configure a disposable MySQL database with the fresh schema and the same environment configuration, then enable `RUN_DB_TESTS=1` (PowerShell: `$env:RUN_DB_TESTS="1"`; Bash: `export RUN_DB_TESTS=1`). The suite creates isolated gym accounts and cleans them up. Never run the suite on production.
+For the complete MySQL integration suite, use a **disposable local database** initialized with the current schema. Set `ALLOW_GYM_REGISTRATION=true`, `MANUAL_INVITES=false` and enable `RUN_DB_TESTS=1` before running the tests. Email is mocked in tests. Never point integration tests at the production database.
+
+```bat
+set RUN_DB_TESTS=1
+npm test -- --runInBand
+set RUN_DB_TESTS=
+```
+
+In Bash use `export RUN_DB_TESTS=1`; in PowerShell use `$env:RUN_DB_TESTS="1"`.
+
+Frontend build and browser smoke tests (from the project root):
 
 ```bash
 cd client
@@ -82,26 +166,25 @@ npx playwright install chromium
 npm run test:browser
 ```
 
-The browser smoke suite intercepts API responses to validate the React login/logout/session and role-navigation flows. It is separate from the MySQL integration suite. GitHub Actions is configured to run both suites plus dependency checks on pushes and pull requests.
+The browser suite uses intercepted API responses; the separate integration suite verifies real MySQL behavior.
 
-## Deploy (single origin)
+## Deployment and operations
 
-The included multi-stage Dockerfile builds React and serves the production bundle and API from Express on one port. This approach avoids cross-site cookie restrictions between separate frontend and backend hosting domains.
+GymFlow Fit is deployed as a Docker web service on Render in Singapore, connected to a MySQL-compatible TiDB database using authenticated TLS. The [Render configuration](https://github.com/shxbhxm7/gym-management-system/blob/deploy/render/render-fit.yaml) for the current service reuses the existing hosted database and session secret via service references.
 
-1. Provision MySQL 8 with private networking and persistent storage. Apply the fresh schema or validated migration.
-2. Deploy the repository root using the Dockerfile to a container host; set a public HTTPS URL and health check at `/api/health`.
-3. Set runtime environment variables in the host dashboard: `NODE_ENV=production`, `PORT`, `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `JWT_SECRET` (fresh 32+ characters), `JWT_EXPIRES_IN=1h`, `CLIENT_URL=https://your-verified-hostname` (exact origin without trailing slash), and Resend settings if using invites.
-4. Set `TRUST_PROXY=1` only if there is exactly one trusted proxy between Express and clients; verify the host's proxy topology. Keep production signup closed unless intended (`ALLOW_GYM_REGISTRATION=true` opens it). For a demo, temporarily enable signup to make isolated synthetic accounts and then close it. Do not publish a shared administrator password for a real gym.
-5. Verify HTTPS login, reload, logout, admin/member permissions, invitations, plans, subscription/payment assignment, and database persistence. Take backups and configure availability monitoring.
+- [Deployment notes](https://github.com/shxbhxm7/gym-management-system/blob/deploy/render/DEPLOY.md)
+- [Hourly health-check workflow](https://github.com/shxbhxm7/gym-management-system/blob/dev/.github/workflows/gymflow-scheduled-check.yml)
+- [Public demo and email configuration](https://github.com/shxbhxm7/gym-management-system/blob/deploy/render/docs/PUBLIC-DEMO.md)
 
-## API contract changes from original project
+For an existing database, back up and test on a staging copy first. Apply only migrations not already applied: [001 — auth hardening](https://github.com/shxbhxm7/gym-management-system/blob/deploy/render/server/db/migrations/001_auth_hardening.sql), [002 — membership operations](https://github.com/shxbhxm7/gym-management-system/blob/deploy/render/server/db/migrations/002_operations.sql), and [003 — renewal notices](https://github.com/shxbhxm7/gym-management-system/blob/deploy/render/server/db/migrations/003_renewal_notices.sql). Migration 001 invalidates legacy invitations and sessions. Do not run the destructive legacy SQL dump. Hosted initialization creates missing tables, not arbitrary schema upgrades.
 
-- Login and registration return a user object and set an HttpOnly session cookie, rather than returning a token for localStorage.
-- State-changing API requests need header `X-GymFlow-Request: 1`; send cookies. `GET /api/auth/me` restores the user and `POST /api/auth/logout` revokes the session.
-- Member login requires numeric `gymId` in addition to email and password.
-- Invitation activation requires a new 64-hex-character token and a password of at least 10 characters (maximum 72 UTF-8 bytes).
-- Production hosting is intentionally same-origin; the standalone Vercel rewrite config is removed.
+### Current limitations
 
-## Security scope
+- The free web service can sleep, and scheduled jobs run only while the process is awake (including startup). The external hourly monitor is not a guaranteed real-time job runner.
+- Member invitations use manual activation links on the live deployment. Email reminders, invitations and password-reset delivery require a verified Resend domain and configured credentials.
+- Payments are recorded offline/manual payments; no online payment gateway is connected.
+- Before onboarding real customers, complete backup/restore drills, privacy and retention controls, sending-domain verification, rate-limit scaling, capacity testing and independent security review.
 
-This is a hardened release candidate, not an independently audited or already-deployed production service. Real email provider delivery, database migration, host proxy/security settings, backups and restore, and load behavior need validation. For real customer data, add admin email verification/password reset, privacy/retention rules, operational logging, shared rate limiting for multi-instance hosting, scheduled expired-session cleanup, and database TLS where networking is not trusted. Payment records represent manual/offline payment tracking, **not** a payment gateway or charge processing.
+---
+
+**Developed by [Shubham Sharma](https://github.com/shxbhxm7)** — a full-stack project demonstrating REST API design, relational data modeling, authentication, multi-tenant authorization, automated testing and cloud deployment.
