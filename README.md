@@ -20,7 +20,7 @@ GymFlow is a full-stack, multi-tenant gym management application for gym owners 
 
 - **Membership renewal scheduler:** scans on server startup and every hour while running; creates durable notices for the latest, non-frozen memberships due within seven days or already expired.
 - **Duplicate prevention:** the database keys renewal notices by subscription and due date. Restarting or running concurrent scans does not create duplicate notices.
-- **Hourly uptime workflow:** GitHub Actions checks the public health endpoint and login HTML at minute 17 of each hour, with a 60-second retry after failure. The health endpoint checks database connectivity.
+- **Daily uptime workflow:** GitHub Actions checks the public health endpoint and login HTML at 09:55 UTC (15:25 IST), with a 60-second retry after failure. Manual dispatch remains available. The health endpoint checks database connectivity.
 - **Database-backed authentication:** bcrypt password hashes, signed JWTs with revocable sessions, HttpOnly/SameSite cookies, and gym-scoped authorization. Sensitive member records are restricted to the authenticated tenant or member.
 
 ## Technology stack
@@ -173,14 +173,14 @@ The browser suite uses intercepted API responses; the separate integration suite
 GymFlow Fit is deployed as a Docker web service on Render in Singapore, connected to a MySQL-compatible TiDB database using authenticated TLS. The [Render configuration](https://github.com/shxbhxm7/gym-management-system/blob/deploy/render/render-fit.yaml) for the current service reuses the existing hosted database and session secret via service references.
 
 - [Deployment notes](https://github.com/shxbhxm7/gym-management-system/blob/deploy/render/DEPLOY.md)
-- [Hourly health-check workflow](https://github.com/shxbhxm7/gym-management-system/blob/dev/.github/workflows/gymflow-scheduled-check.yml)
+- [Daily health-check workflow](https://github.com/shxbhxm7/gym-management-system/blob/dev/.github/workflows/gymflow-scheduled-check.yml)
 - [Public demo and email configuration](https://github.com/shxbhxm7/gym-management-system/blob/deploy/render/docs/PUBLIC-DEMO.md)
 
 For an existing database, back up and test on a staging copy first. Apply only migrations not already applied: [001 — auth hardening](https://github.com/shxbhxm7/gym-management-system/blob/deploy/render/server/db/migrations/001_auth_hardening.sql), [002 — membership operations](https://github.com/shxbhxm7/gym-management-system/blob/deploy/render/server/db/migrations/002_operations.sql), and [003 — renewal notices](https://github.com/shxbhxm7/gym-management-system/blob/deploy/render/server/db/migrations/003_renewal_notices.sql). Migration 001 invalidates legacy invitations and sessions. Do not run the destructive legacy SQL dump. Hosted initialization creates missing tables, not arbitrary schema upgrades.
 
 ### Current limitations
 
-- The free web service can sleep, and scheduled jobs run only while the process is awake (including startup). The external hourly monitor is not a guaranteed real-time job runner.
+- The free web service can sleep, and scheduled jobs run only while the process is awake (including startup). The external daily GitHub monitor is not a guaranteed real-time job runner.
 - Member invitations use manual activation links on the live deployment. Email reminders, invitations and password-reset delivery require a verified Resend domain and configured credentials.
 - Payments are recorded offline/manual payments; no online payment gateway is connected.
 - Before onboarding real customers, complete backup/restore drills, privacy and retention controls, sending-domain verification, rate-limit scaling, capacity testing and independent security review.
